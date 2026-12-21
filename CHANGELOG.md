@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/).
 
 ### Fixed
 - `cds build` no longer crashes with `Cannot read properties of undefined (reading 'projection')` for service projections on entities with parameters
+- Updating a composition child without changing any of its tracked values (e.g. unchanged children resent by a deep update or draft activation) no longer logs empty composition entries for its parent and ancestors on SQLite, PostgreSQL, HANA and H2
 
 ## Version 2.2.3 - 2026-10-09
 
