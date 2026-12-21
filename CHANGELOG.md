@@ -10,6 +10,7 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/).
 - `cds build` no longer crashes with `Cannot read properties of undefined (reading 'projection')` for service projections on entities with parameters
 - H2 triggers now link changes in composition hierarchies of three or more levels to their ancestors when an intermediate or root entity has a composite key
 - Changes of a composition child whose backlink association lists the parent's composite key in a different order than the parent declares it (e.g. `Association to Parent { b, a }`, or an unmanaged `on parent.b = parent_b and parent.a = parent_a`) are now linked to their own parent and ancestors on all databases, instead of to a parent with swapped key values; changes recorded before the fix keep their swapped `entityKey`
+- Writes to a composition child whose backlink covers only part of its parent's composite key (e.g. `Association to Parent { a }` for keys `a, b`) no longer fail on SQLite, Postgres and HANA, whose triggers referenced a column named `undefined`; as such a backlink does not identify one parent, its changes are now recorded without a parent composition entry on all databases (H2 wrote one keyed by the partial key), and ancestor chains stop below such a backlink
 
 ## Version 2.2.3 - 2026-10-09
 
