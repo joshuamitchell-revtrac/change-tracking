@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/).
 
 ### Fixed
 - `cds build` no longer crashes with `Cannot read properties of undefined (reading 'projection')` for service projections on entities with parameters
+- The log message for service projections exposing only a subset of the change-tracked fields now names the service entity and its base entity instead of `undefined`
 
 ## Version 2.2.3 - 2026-10-09
 
