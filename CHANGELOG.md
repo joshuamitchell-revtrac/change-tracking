@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/).
 
 ### Fixed
 - `cds build` no longer crashes with `Cannot read properties of undefined (reading 'projection')` for service projections on entities with parameters
+- The trigger Java code for H2 no longer writes composition entries with an empty `entityKey` (and links the child's changes to them) when a composition child has no parent
 
 ## Version 2.2.3 - 2026-10-09
 
