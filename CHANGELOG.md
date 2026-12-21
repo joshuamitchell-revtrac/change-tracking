@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/).
 
 ### Fixed
 - `cds build` no longer crashes with `Cannot read properties of undefined (reading 'projection')` for service projections on entities with parameters
+- Attribute labels in the change view are resolved per entity, so same-named elements of different entities no longer all show the label of the last one (`sap.changelog.i18nKeys` attribute rows are now keyed `<entity>:<element>`)
 
 ## Version 2.2.3 - 2026-10-09
 

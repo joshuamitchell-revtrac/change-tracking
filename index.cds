@@ -32,8 +32,9 @@ entity aspect @(UI.Facets: [{
 @readonly
 view ChangeView as
   select from Changes as change
+  // Attribute labels are keyed per entity as '<entity>:<attribute>', since same-named elements of different entities can carry different labels
   left outer join i18nKeys as attributeI18n
-    on  attributeI18n.ID     = change.attribute
+    on  attributeI18n.ID     = change.entity || ':' || change.attribute
     and attributeI18n.locale = $user.locale
   left outer join i18nKeys as entityI18n
     on  entityI18n.ID     = change.entity
@@ -54,7 +55,7 @@ view ChangeView as
           attributeI18n.text, (
             select text from i18nKeys
             where
-                  ID     = change.attribute
+                  ID     = change.entity || ':' || change.attribute
               and locale = 'en'
           ), change.attribute
         )         as attributeLabel                   : String(15)   @title: '{i18n>Changes.attribute}',
