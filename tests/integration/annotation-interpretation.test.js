@@ -864,4 +864,106 @@ describe('@changelog annotation interpretation', () => {
       expect(changes[0].valueChangedTo).toBeTruthy();
     });
   });
+
+  describe('multi-field labels with NULL parts', () => {
+    // The values and the stored labels of all changes of one attribute. A NULL label is shown as the value
+    // (ChangeView: COALESCE(label, value)), so the labels are read from the table to tell the two apart.
+    const valueChanges = (entity, entityKey, attribute) =>
+      SELECT.from('sap.changelog.Changes').columns('modification', 'valueChangedFrom', 'valueChangedFromLabel', 'valueChangedTo', 'valueChangedToLabel').where({ entity, entityKey, attribute });
+
+    it('omits NULL parts of a multi-field association label', async () => {
+      // Books.author @changelog: [author.name.firstName, author.name.lastName]
+      const bookID = cds.utils.uuid();
+      const [firstNameOnly, lastNameOnly, fullName] = [cds.utils.uuid(), cds.utils.uuid(), cds.utils.uuid()];
+      await INSERT.into('sap.capire.bookshop.Authors').entries([
+        { ID: firstNameOnly, name_firstName: 'Plato', name_lastName: null },
+        { ID: lastNameOnly, name_firstName: null, name_lastName: 'Homer' },
+        { ID: fullName, name_firstName: 'Jane', name_lastName: 'Austen' }
+      ]);
+
+      await INSERT.into('sap.capire.bookshop.Books').entries({ ID: bookID, title: 'Null parts', author_ID: firstNameOnly });
+      await UPDATE.entity('sap.capire.bookshop.Books').where({ ID: bookID }).set({ author_ID: lastNameOnly });
+      await UPDATE.entity('sap.capire.bookshop.Books').where({ ID: bookID }).set({ author_ID: fullName });
+
+      const changes = await valueChanges('sap.capire.bookshop.Books', bookID, 'author');
+      expect(changes).toHaveLength(3);
+      expect(changes).toEqual(
+        expect.arrayContaining([
+          { modification: 'create', valueChangedFrom: null, valueChangedFromLabel: null, valueChangedTo: firstNameOnly, valueChangedToLabel: 'Plato' },
+          { modification: 'update', valueChangedFrom: firstNameOnly, valueChangedFromLabel: 'Plato', valueChangedTo: lastNameOnly, valueChangedToLabel: 'Homer' },
+          { modification: 'update', valueChangedFrom: lastNameOnly, valueChangedFromLabel: 'Homer', valueChangedTo: fullName, valueChangedToLabel: 'Jane, Austen' }
+        ])
+      );
+    });
+
+    it('stores no label when all parts of a multi-field association label are NULL', async () => {
+      const bookID = cds.utils.uuid();
+      const [noName, fullName] = [cds.utils.uuid(), cds.utils.uuid()];
+      await INSERT.into('sap.capire.bookshop.Authors').entries([
+        { ID: noName, name_firstName: null, name_lastName: null },
+        { ID: fullName, name_firstName: 'Jane', name_lastName: 'Austen' }
+      ]);
+
+      await INSERT.into('sap.capire.bookshop.Books').entries({ ID: bookID, title: 'All parts null', author_ID: noName });
+      await UPDATE.entity('sap.capire.bookshop.Books').where({ ID: bookID }).set({ author_ID: fullName });
+      await UPDATE.entity('sap.capire.bookshop.Books').where({ ID: bookID }).set({ author_ID: noName });
+
+      const changes = await valueChanges('sap.capire.bookshop.Books', bookID, 'author');
+      expect(changes).toHaveLength(3);
+      expect(changes).toEqual(
+        expect.arrayContaining([
+          { modification: 'create', valueChangedFrom: null, valueChangedFromLabel: null, valueChangedTo: noName, valueChangedToLabel: null },
+          { modification: 'update', valueChangedFrom: noName, valueChangedFromLabel: null, valueChangedTo: fullName, valueChangedToLabel: 'Jane, Austen' },
+          { modification: 'update', valueChangedFrom: fullName, valueChangedFromLabel: 'Jane, Austen', valueChangedTo: noName, valueChangedToLabel: null }
+        ])
+      );
+    });
+
+    it('omits NULL parts of a label combining local fields and association paths', async () => {
+      // AdminService.BookStores.city @changelog: [location, city.name, city.country.countryName.code]
+      const bookStoreID = cds.utils.uuid();
+      const [countryID, cityWithCountry, cityWithoutCountry] = [cds.utils.uuid(), cds.utils.uuid(), cds.utils.uuid()];
+      await INSERT.into('sap.capire.bookshop.Country').entries({ ID: countryID, countryName_name: 'Test Country', countryName_code: 'TC' });
+      await INSERT.into('sap.capire.bookshop.City').entries([
+        { ID: cityWithCountry, name: 'Test City', country_ID: countryID },
+        { ID: cityWithoutCountry, name: 'Other City', country_ID: null }
+      ]);
+
+      await INSERT.into('sap.capire.bookshop.BookStores').entries({ ID: bookStoreID, name: 'Null parts', location: null, city_ID: cityWithCountry });
+      await UPDATE.entity('sap.capire.bookshop.BookStores').where({ ID: bookStoreID }).set({ city_ID: cityWithoutCountry });
+      await UPDATE.entity('sap.capire.bookshop.BookStores').where({ ID: bookStoreID }).set({ location: 'Main Street', city_ID: cityWithCountry });
+
+      const changes = await valueChanges('sap.capire.bookshop.BookStores', bookStoreID, 'city');
+      expect(changes).toHaveLength(3);
+      expect(changes).toEqual(
+        expect.arrayContaining([
+          { modification: 'create', valueChangedFrom: null, valueChangedFromLabel: null, valueChangedTo: cityWithCountry, valueChangedToLabel: 'Test City, TC' },
+          { modification: 'update', valueChangedFrom: cityWithCountry, valueChangedFromLabel: 'Test City, TC', valueChangedTo: cityWithoutCountry, valueChangedToLabel: 'Other City' },
+          { modification: 'update', valueChangedFrom: cityWithoutCountry, valueChangedFromLabel: 'Other City', valueChangedTo: cityWithCountry, valueChangedToLabel: 'Main Street, Test City, TC' }
+        ])
+      );
+    });
+
+    it('omits NULL parts of a multi-field association label on a target with localized fields', async () => {
+      // DynamicLocalizationScenarios.status1 @changelog: [status1.descr, status1.code], descr is localized
+      const scenarioID = cds.utils.uuid();
+      const [withoutDescr, withDescr] = [`T${cds.utils.uuid().slice(0, 8)}`, `T${cds.utils.uuid().slice(0, 8)}`];
+      await INSERT.into('sap.capire.incidents.Status').entries([
+        { code: withoutDescr, name: 'Without description', descr: null },
+        { code: withDescr, name: 'With description', descr: 'Described' }
+      ]);
+
+      await INSERT.into('sap.capire.incidents.DynamicLocalizationScenarios').entries({ ID: scenarioID, status1_code: withoutDescr });
+      await UPDATE.entity('sap.capire.incidents.DynamicLocalizationScenarios').where({ ID: scenarioID }).set({ status1_code: withDescr });
+
+      const changes = await valueChanges('sap.capire.incidents.DynamicLocalizationScenarios', scenarioID, 'status1');
+      expect(changes).toHaveLength(2);
+      expect(changes).toEqual(
+        expect.arrayContaining([
+          { modification: 'create', valueChangedFrom: null, valueChangedFromLabel: null, valueChangedTo: withoutDescr, valueChangedToLabel: withoutDescr },
+          { modification: 'update', valueChangedFrom: withoutDescr, valueChangedFromLabel: withoutDescr, valueChangedTo: withDescr, valueChangedToLabel: `Described, ${withDescr}` }
+        ])
+      );
+    });
+  });
 });
