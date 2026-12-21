@@ -219,3 +219,56 @@ entity ProjectionScoped : cuid {
   publicField : String @changelog;
   secret      : String @changelog;
 }
+
+// Element names that are SQL keywords: the H2 schema stores H2 keywords as quoted
+// upper-case identifiers ("VALUE", "ORDER", "INTERVAL") and other names unquoted,
+// i.e. upper case as well (`no`, a SQLite keyword, -> NO).
+entity ReservedWordTarget : cuid {
+  value    : String;
+  order    : String;
+  interval : String;
+}
+
+entity ReservedWordKeyTarget {
+  key no   : Integer;
+      name : String;
+}
+
+entity ReservedWordLabels : cuid {
+  target    : Association to ReservedWordTarget @changelog: [target.value, target.order, target.interval];
+  keyTarget : Association to ReservedWordKeyTarget @changelog: [keyTarget.name];
+}
+
+@changelog: [target.value]
+entity ReservedWordObjectID : cuid {
+  title  : String @changelog;
+  target : Association to ReservedWordTarget;
+}
+
+// Keys named like H2 keywords, read by the hand-written H2 composition lookups:
+// the composition-of-one reverse lookup selects the parent key (`value`), the
+// ancestor lookup filters the middle level by its key (`year`).
+entity ReservedWordRoot {
+  key value : String;
+      title : String @changelog;
+      @changelog
+      child : Composition of one ReservedWordOneChild;
+      @changelog
+      mids  : Composition of many ReservedWordMid on mids.parent = $self;
+}
+
+entity ReservedWordOneChild : cuid {
+  note : String @changelog;
+}
+
+entity ReservedWordMid {
+  key year   : Integer;
+      parent : Association to one ReservedWordRoot;
+      @changelog
+      leaves : Composition of many ReservedWordLeaf on leaves.parent = $self;
+}
+
+entity ReservedWordLeaf : cuid {
+  parent : Association to one ReservedWordMid;
+  note   : String @changelog;
+}

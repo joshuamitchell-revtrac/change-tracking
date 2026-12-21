@@ -20,6 +20,10 @@ service VariantTesting {
 
   entity CompositeKeyParent as projection on my.CompositeKeyParent;
 
+  entity ReservedWordLabels   as projection on my.ReservedWordLabels;
+  entity ReservedWordObjectID as projection on my.ReservedWordObjectID;
+  entity ReservedWordRoot     as projection on my.ReservedWordRoot;
+
   entity ObjectIdFallbackParent as projection on my.ObjectIdFallbackParent;
 
   entity ChangeView as projection on change.ChangeView;

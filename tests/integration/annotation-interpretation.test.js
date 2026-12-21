@@ -532,6 +532,93 @@ describe('@changelog annotation interpretation', () => {
     expect(leakedObjectIDs).toEqual([]);
   });
 
+  // Element names below are SQL keywords. The H2 schema stores them as upper-case
+  // identifiers, so generated lookups must not quote them in lower case nor leave
+  // H2 keywords (e.g. `interval`) unquoted.
+  describe('elements named like SQL reserved words', () => {
+    it('resolves association labels from target elements named like reserved words', async () => {
+      const { ChangeView } = (await cds.connect.to('VariantTesting')).entities;
+      const targetID = cds.utils.uuid();
+      const ID = cds.utils.uuid();
+      await INSERT.into('sap.change_tracking.ReservedWordTarget').entries({ ID: targetID, value: 'the value', order: 'the order', interval: 'the interval' });
+
+      await POST(`/odata/v4/variant-testing/ReservedWordLabels`, { ID, target_ID: targetID });
+
+      const changes = await SELECT.from(ChangeView).where({ entityKey: ID, attribute: 'target' });
+      expect(changes.length).toEqual(1);
+      expect(changes[0]).toMatchObject({ modification: 'create', valueChangedTo: targetID, valueChangedToLabel: 'the value, the order, the interval' });
+    });
+
+    it('resolves association labels when the target key is named like a SQLite keyword', async () => {
+      const { ChangeView } = (await cds.connect.to('VariantTesting')).entities;
+      const no = Math.floor(Math.random() * 1000000);
+      const ID = cds.utils.uuid();
+      await INSERT.into('sap.change_tracking.ReservedWordKeyTarget').entries({ no, name: 'the key target' });
+
+      await POST(`/odata/v4/variant-testing/ReservedWordLabels`, { ID, keyTarget_no: no });
+
+      const changes = await SELECT.from(ChangeView).where({ entityKey: ID, attribute: 'keyTarget' });
+      expect(changes.length).toEqual(1);
+      expect(changes[0]).toMatchObject({ modification: 'create', valueChangedTo: String(no), valueChangedToLabel: 'the key target' });
+    });
+
+    it('resolves objectID through an association to an element named like a reserved word', async () => {
+      const { ChangeView } = (await cds.connect.to('VariantTesting')).entities;
+      const targetID = cds.utils.uuid();
+      const ID = cds.utils.uuid();
+      await INSERT.into('sap.change_tracking.ReservedWordTarget').entries({ ID: targetID, value: 'the value' });
+
+      await POST(`/odata/v4/variant-testing/ReservedWordObjectID`, { ID, title: 'the title', target_ID: targetID });
+
+      const changes = await SELECT.from(ChangeView).where({ entityKey: ID, attribute: 'title' });
+      expect(changes.length).toEqual(1);
+      expect(changes[0].objectID).toEqual('the value');
+    });
+
+    it('resolves the composition parent objectID when a parent key is named like a reserved word', async () => {
+      const { ChangeView } = (await cds.connect.to('VariantTesting')).entities;
+      const year = Math.floor(Math.random() * 9000) + 1000;
+      const code = cds.utils.uuid().slice(0, 8);
+
+      await POST(`/odata/v4/variant-testing/CompositeKeyParent`, { year, code, title: 'Composite Parent', items: [{ ID: cds.utils.uuid(), value: 'Item One' }] });
+
+      const parentKey = `${String(year).length},${year};${code.length},${code}`;
+      const changes = await SELECT.from(ChangeView).where({ entityKey: parentKey, attribute: 'items' });
+      expect(changes.length).toEqual(1);
+      expect(changes[0].objectID).toEqual('Composite Parent');
+    });
+
+    it('links a composition of one to its parent when the parent key is named like a reserved word', async () => {
+      const { ChangeView } = (await cds.connect.to('VariantTesting')).entities;
+      const value = cds.utils.uuid();
+      const childID = cds.utils.uuid();
+
+      await POST(`/odata/v4/variant-testing/ReservedWordRoot`, { value, title: 'Root', child: { ID: childID, note: 'one' } });
+      await PATCH(`/odata/v4/variant-testing/ReservedWordRoot(value='${value}')/child`, { note: 'two' });
+
+      const childChange = await SELECT.one.from(ChangeView).where({ entityKey: childID, attribute: 'note', modification: 'update' });
+      expect(childChange).toMatchObject({ valueChangedFrom: 'one', valueChangedTo: 'two' });
+      const compositionChange = await SELECT.one.from(ChangeView).where({ ID: childChange.parent_ID });
+      expect(compositionChange).toMatchObject({ entity: 'sap.change_tracking.ReservedWordRoot', entityKey: value, attribute: 'child' });
+    });
+
+    it('links a grandchild to the root when the middle key is named like a reserved word', async () => {
+      const { ChangeView } = (await cds.connect.to('VariantTesting')).entities;
+      const value = cds.utils.uuid();
+      const year = Math.floor(Math.random() * 1000000);
+      const leafID = cds.utils.uuid();
+
+      await POST(`/odata/v4/variant-testing/ReservedWordRoot`, { value, title: 'Root', mids: [{ year }] });
+      await POST(`/odata/v4/variant-testing/ReservedWordRoot(value='${value}')/mids(year=${year})/leaves`, { ID: leafID, note: 'leaf' });
+
+      const leafChange = await SELECT.one.from(ChangeView).where({ entityKey: leafID, attribute: 'note' });
+      const midChange = await SELECT.one.from(ChangeView).where({ ID: leafChange.parent_ID });
+      expect(midChange).toMatchObject({ entity: 'sap.change_tracking.ReservedWordMid', entityKey: String(year), attribute: 'leaves' });
+      const rootChange = await SELECT.one.from(ChangeView).where({ ID: midChange.parent_ID });
+      expect(rootChange).toMatchObject({ entity: 'sap.change_tracking.ReservedWordRoot', entityKey: value, attribute: 'mids' });
+    });
+  });
+
   describe('Code lists resolution', () => {
     it('displays human-readable code list name when single attribute is annotated with @changelog', async () => {
       const adminService = await cds.connect.to('AdminService');
