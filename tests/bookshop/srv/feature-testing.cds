@@ -49,6 +49,11 @@ service VariantTesting {
   @changelog: false
   entity SkipLeaf as projection on my.SkipLeaf;
 
+  // 3-level composition chain with composite keys on root and intermediate level
+  entity CkRoot as projection on my.CkRoot;
+  entity CkMid  as projection on my.CkMid;
+  entity CkLeaf as projection on my.CkLeaf;
+
   // Full projection exposes both tracked fields, restricted to admin.
   @restrict: [{ grant: '*', to: 'admin' }]
   entity ProjectionScopedFull as projection on my.ProjectionScoped;

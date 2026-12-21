@@ -1,6 +1,6 @@
 const cds = require('@sap/cds');
 const bookshop = require('path').resolve(__dirname, './../bookshop');
-const { POST, PATCH, DELETE, defaults } = cds.test(bookshop);
+const { GET, POST, PATCH, DELETE, defaults } = cds.test(bookshop);
 defaults.auth = { username: 'alice', password: '' };
 
 describe('change log generation', () => {
@@ -260,6 +260,100 @@ describe('change log generation', () => {
         valueChangedFrom: 'Level2 to delete',
         valueChangedTo: null
       });
+    });
+  });
+
+  describe('3-level composition hierarchy with composite keys (CkRoot -> CkMid -> CkLeaf)', () => {
+    // Composite entity keys are encoded as `<len>,<value>;<len>,<value>`
+    const compositeKey = (...values) => values.map((v) => `${String(v).length},${v}`).join(';');
+
+    async function createHierarchy() {
+      const year = Math.floor(Math.random() * 9000) + 1000;
+      const code = cds.utils.uuid().slice(0, 8);
+      const region = cds.utils.uuid().slice(0, 8);
+      const seq = 7;
+      const leafID = cds.utils.uuid();
+      await POST(`/odata/v4/variant-testing/CkRoot`, {
+        year,
+        code,
+        title: 'Root title',
+        mids: [{ region, seq, name: 'Mid name', leaves: [{ ID: leafID, note: 'Leaf note' }] }]
+      });
+      return { year, code, region, seq, leafID, rootKey: compositeKey(year, code), midKey: compositeKey(region, seq) };
+    }
+
+    async function chainChanges({ rootKey, midKey }, leafID, excludeTransactionID) {
+      const { ChangeView } = (await cds.connect.to('AdminService')).entities;
+      const changes = excludeTransactionID
+        ? await SELECT.from(ChangeView).where`entityKey in ${[rootKey, midKey, leafID]} and transactionID != ${excludeTransactionID}`
+        : await SELECT.from(ChangeView).where`entityKey in ${[rootKey, midKey, leafID]}`;
+      const rootComp = changes.find((c) => c.entity === 'sap.change_tracking.CkRoot' && c.attribute === 'mids');
+      const midComp = changes.find((c) => c.entity === 'sap.change_tracking.CkMid' && c.attribute === 'leaves');
+      const leafChange = changes.find((c) => c.entity === 'sap.change_tracking.CkLeaf' && c.attribute === 'note');
+      return { changes, rootComp, midComp, leafChange };
+    }
+
+    function expectLinkedChain({ rootComp, midComp, leafChange }, h, leafID) {
+      // Ancestor composition entry shows the affected child (CkMid objectID: [name])
+      expect(rootComp).toMatchObject({ entityKey: h.rootKey, modification: 'update', valueDataType: 'cds.Composition', parent_ID: null, objectID: 'Mid name' });
+      expect(midComp).toMatchObject({ entityKey: h.midKey, modification: 'update', valueDataType: 'cds.Composition', parent_ID: rootComp.ID });
+      expect(leafChange).toMatchObject({ entityKey: leafID, parent_ID: midComp.ID });
+    }
+
+    it('links changes through all levels when creating a leaf on an existing intermediate entity', async () => {
+      const h = await createHierarchy();
+      const { changes: before } = await chainChanges(h, h.leafID);
+      const transactionID = before[0].transactionID;
+
+      const newLeafID = cds.utils.uuid();
+      await POST(`/odata/v4/variant-testing/CkMid(region='${h.region}',seq=${h.seq})/leaves`, { ID: newLeafID, note: 'New leaf note' });
+
+      const result = await chainChanges(h, newLeafID, transactionID);
+      expect(result.changes.length).toEqual(3);
+      expectLinkedChain(result, h, newLeafID);
+      expect(result.leafChange).toMatchObject({ modification: 'create', valueChangedFrom: null, valueChangedTo: 'New leaf note' });
+    });
+
+    it('links changes through all levels when updating the leaf', async () => {
+      const h = await createHierarchy();
+      const { changes: before } = await chainChanges(h, h.leafID);
+      const transactionID = before[0].transactionID;
+
+      await PATCH(`/odata/v4/variant-testing/CkLeaf(ID=${h.leafID})`, { note: 'Leaf note updated' });
+
+      const result = await chainChanges(h, h.leafID, transactionID);
+      expect(result.changes.length).toEqual(3);
+      expectLinkedChain(result, h, h.leafID);
+      expect(result.leafChange).toMatchObject({ modification: 'update', valueChangedFrom: 'Leaf note', valueChangedTo: 'Leaf note updated' });
+    });
+
+    it('links changes through all levels when deleting the leaf', async () => {
+      const h = await createHierarchy();
+      const { changes: before } = await chainChanges(h, h.leafID);
+      const transactionID = before[0].transactionID;
+
+      await DELETE(`/odata/v4/variant-testing/CkLeaf(ID=${h.leafID})`);
+
+      const result = await chainChanges(h, h.leafID, transactionID);
+      expect(result.changes.length).toEqual(3);
+      expectLinkedChain(result, h, h.leafID);
+      expect(result.leafChange).toMatchObject({ modification: 'delete', valueChangedFrom: 'Leaf note', valueChangedTo: null });
+    });
+
+    it("exposes leaf changes through the root's changes association", async () => {
+      const h = await createHierarchy();
+      const newLeafID = cds.utils.uuid();
+      await POST(`/odata/v4/variant-testing/CkMid(region='${h.region}',seq=${h.seq})/leaves`, { ID: newLeafID, note: 'New leaf note' });
+      await PATCH(`/odata/v4/variant-testing/CkLeaf(ID=${newLeafID})`, { note: 'New leaf note updated' });
+
+      const {
+        data: { value: changes }
+      } = await GET(`/odata/v4/variant-testing/CkRoot(year=${h.year},code='${h.code}')/changes`);
+
+      const leafNotes = changes.filter((c) => c.attribute === 'note' && c.entityKey === newLeafID);
+      expect(leafNotes.map((c) => c.modification).sort()).toEqual(['create', 'update']);
+      expect(changes.some((c) => c.attribute === 'title' && c.entityKey === h.rootKey)).toBe(true);
+      expect(changes.some((c) => c.attribute === 'name' && c.entityKey === h.midKey)).toBe(true);
     });
   });
 

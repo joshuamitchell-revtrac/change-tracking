@@ -213,6 +213,29 @@ entity SkipLeaf : cuid {
   note   : String @changelog;
 }
 
+// 3-level composition chain with composite keys on the root and the intermediate
+// level: leaf changes must be linked up to the root's composition entry.
+entity CkRoot {
+  key year  : Integer;
+  key code  : String;
+      title : String @changelog;
+      mids  : Composition of many CkMid on mids.root = $self;
+}
+
+@changelog: [name]
+entity CkMid {
+  key region : String;
+  key seq    : Integer;
+      root   : Association to one CkRoot;
+      name   : String @changelog;
+      leaves : Composition of many CkLeaf on leaves.mid = $self;
+}
+
+entity CkLeaf : cuid {
+  mid  : Association to one CkMid;
+  note : String @changelog;
+}
+
 // a full projection and a narrow one that excludes `secret`. Used to check whether
 // /changes on the narrow projection leaks changelog rows for the hidden field.
 entity ProjectionScoped : cuid {
