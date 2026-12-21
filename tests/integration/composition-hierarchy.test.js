@@ -402,6 +402,57 @@ describe('change log generation', () => {
     });
   });
 
+  describe('3-level composition hierarchy whose leaf backlink covers only part of the composite key (PkRoot -> PkMid -> PkLeaf)', () => {
+    // PkLeaf.mid is `Association to PkMid { region }`: every PkMid of the region owns the leaf, so its
+    // changes cannot be linked to the composition entry of one PkMid and are recorded without a parent.
+    async function createLeafUnderTwoMids() {
+      const region = cds.utils.uuid().slice(0, 8);
+      const rootID = cds.utils.uuid();
+      const leafID = cds.utils.uuid();
+      await POST(`/odata/v4/variant-testing/PkRoot`, {
+        ID: rootID,
+        title: 'Root',
+        mids: [
+          { region, seq: 1, name: 'Mid 1', leaves: [{ ID: leafID, note: 'Leaf note' }] },
+          { region, seq: 2, name: 'Mid 2' }
+        ]
+      });
+      return { region, rootID, leafID };
+    }
+
+    async function expectNoPkMidLeavesEntry({ region }) {
+      const { ChangeView } = (await cds.connect.to('AdminService')).entities;
+      const midKeys = [region, `${region.length},${region};1,1`, `${region.length},${region};1,2`];
+      const entries = await SELECT.from(ChangeView).where({ entity: 'sap.change_tracking.PkMid', attribute: 'leaves', entityKey: { in: midKeys } });
+      expect(entries).toEqual([]);
+    }
+
+    it('records a created leaf without a parent and still links its mids to the root', async () => {
+      const h = await createLeafUnderTwoMids();
+      const { ChangeView } = (await cds.connect.to('AdminService')).entities;
+
+      const noteChange = await SELECT.one.from(ChangeView).where({ entityKey: h.leafID, attribute: 'note' });
+      expect(noteChange).toMatchObject({ entity: 'sap.change_tracking.PkLeaf', modification: 'create', valueChangedTo: 'Leaf note', objectID: h.leafID, parent_ID: null });
+      await expectNoPkMidLeavesEntry(h);
+
+      // The mids' own backlink covers the root's key: their changes stay linked to the root
+      const midNameChange = await SELECT.one.from(ChangeView).where({ entity: 'sap.change_tracking.PkMid', entityKey: `${h.region.length},${h.region};1,1`, attribute: 'name' });
+      expect(midNameChange).toMatchObject({ modification: 'create', valueChangedTo: 'Mid 1', objectID: 'Mid 1' });
+      const rootComp = await SELECT.one.from(ChangeView).where({ ID: midNameChange.parent_ID });
+      expect(rootComp).toMatchObject({ entity: 'sap.change_tracking.PkRoot', attribute: 'mids', valueDataType: 'cds.Composition', entityKey: h.rootID, parent_ID: null });
+    });
+
+    it('records an updated leaf without a parent', async () => {
+      const h = await createLeafUnderTwoMids();
+      const { ChangeView } = (await cds.connect.to('AdminService')).entities;
+      await PATCH(`/odata/v4/variant-testing/PkLeaf(ID=${h.leafID})`, { note: 'Leaf note updated' });
+
+      const noteChange = await SELECT.one.from(ChangeView).where({ entityKey: h.leafID, attribute: 'note', modification: 'update' });
+      expect(noteChange).toMatchObject({ entity: 'sap.change_tracking.PkLeaf', valueChangedFrom: 'Leaf note', valueChangedTo: 'Leaf note updated', objectID: h.leafID, parent_ID: null });
+      await expectNoPkMidLeavesEntry(h);
+    });
+  });
+
   it('tracks changes when custom actions modify entities in the composition hierarchy', async () => {
     const adminService = await cds.connect.to('AdminService');
     const { ChangeView } = adminService.entities;

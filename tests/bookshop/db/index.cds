@@ -287,6 +287,27 @@ entity FkOrderLeaf : cuid {
   note : String @changelog;
 }
 
+// 3-level composition chain whose leaf backlink covers only part of the
+// intermediate level's composite key: it does not identify a single PkMid.
+entity PkRoot : cuid {
+  title : String;
+  mids  : Composition of many PkMid on mids.root = $self;
+}
+
+@changelog: [name]
+entity PkMid {
+  key region : String;
+  key seq    : Integer;
+      root   : Association to one PkRoot;
+      name   : String @changelog;
+      leaves : Composition of many PkLeaf on leaves.mid = $self;
+}
+
+entity PkLeaf : cuid {
+  mid  : Association to one PkMid { region };
+  note : String @changelog;
+}
+
 // a full projection and a narrow one that excludes `secret`. Used to check whether
 // /changes on the narrow projection leaks changelog rows for the hidden field.
 entity ProjectionScoped : cuid {

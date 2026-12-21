@@ -63,6 +63,11 @@ service VariantTesting {
   entity FkOrderMid    as projection on my.FkOrderMid;
   entity FkOrderLeaf   as projection on my.FkOrderLeaf;
 
+  // Leaf backlink covering only part of PkMid's composite key
+  entity PkRoot as projection on my.PkRoot;
+  entity PkMid  as projection on my.PkMid;
+  entity PkLeaf as projection on my.PkLeaf;
+
   // Full projection exposes both tracked fields, restricted to admin.
   @restrict: [{ grant: '*', to: 'admin' }]
   entity ProjectionScopedFull as projection on my.ProjectionScoped;

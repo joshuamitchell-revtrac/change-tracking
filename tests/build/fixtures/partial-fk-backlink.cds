@@ -22,3 +22,22 @@ entity Leaf : cuid {
   mid  : Association to Mid { region };
   note : String @changelog;
 }
+
+// The backlink one level up covers only part of Top's composite key
+entity Top {
+  key a       : String;
+  key b       : String;
+      title   : String @changelog;
+      middles : Composition of many Middle on middles.top = $self;
+}
+
+entity Middle : cuid {
+  top     : Association to Top { a };
+  name    : String @changelog;
+  bottoms : Composition of many Bottom on bottoms.middle = $self;
+}
+
+entity Bottom : cuid {
+  middle : Association to Middle;
+  note   : String @changelog;
+}
