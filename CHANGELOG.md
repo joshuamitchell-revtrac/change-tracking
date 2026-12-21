@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/).
 
 ### Fixed
 - `cds build` no longer crashes with `Cannot read properties of undefined (reading 'projection')` for service projections on entities with parameters
+- The `changes` association of a projection on another (service) projection now returns the change history of the underlying database entity on all databases, scoped to the tracked fields exposed along the whole projection chain, instead of returning no changes
 
 ## Version 2.2.3 - 2026-10-09
 
