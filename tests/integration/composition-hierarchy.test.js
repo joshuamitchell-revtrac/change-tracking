@@ -3,6 +3,8 @@ const bookshop = require('path').resolve(__dirname, './../bookshop');
 const { POST, PATCH, DELETE, defaults } = cds.test(bookshop);
 defaults.auth = { username: 'alice', password: '' };
 
+const isHana = cds.env.requires?.db?.kind === 'hana';
+
 describe('change log generation', () => {
   describe('4-level composition hierarchy (GrandRootSample -> RootSample -> Level1Sample -> Level2Sample)', () => {
     it('links changes through all 4 levels when creating the deepest entity', async () => {
@@ -260,6 +262,34 @@ describe('change log generation', () => {
         valueChangedFrom: 'Level2 to delete',
         valueChangedTo: null
       });
+    });
+
+    it('records the application user and request time on composition parent entries', async () => {
+      const adminService = await cds.connect.to('AdminService');
+      const { ChangeView } = adminService.entities;
+
+      const grandRootID = cds.utils.uuid();
+      const rootID = cds.utils.uuid();
+      const lvl1ID = cds.utils.uuid();
+      const lvl2ID = cds.utils.uuid();
+
+      await POST(`/odata/v4/variant-testing/GrandRootSample`, {
+        ID: grandRootID,
+        title: 'GrandRoot title',
+        children: [{ ID: rootID, title: 'Root title', children: [{ ID: lvl1ID, title: 'Level1 title', children: [{ ID: lvl2ID, title: 'Level2 title' }] }] }]
+      });
+      await PATCH(`/odata/v4/variant-testing/Level2Sample(ID='${lvl2ID}')`, { title: 'Level2 title updated' });
+
+      const allChanges = await SELECT.from(ChangeView).where`entityKey in ${[grandRootID, rootID, lvl1ID, lvl2ID]}`;
+      const leafChange = allChanges.find((c) => c.entity === 'sap.change_tracking.Level2Sample' && c.modification === 'update');
+      const changes = allChanges.filter((c) => c.transactionID === leafChange.transactionID);
+
+      // GrandRootSample.children and RootSample.children (ancestors), Level1Sample.children (parent)
+      const compositionChanges = changes.filter((c) => c.valueDataType === 'cds.Composition');
+      expect(compositionChanges.length).toEqual(3);
+      for (const c of changes) expect(c.createdBy).toEqual('alice');
+      // HANA triggers use CURRENT_TIMESTAMP per statement, so equal timestamps are not guaranteed there
+      if (!isHana) for (const c of compositionChanges) expect(c.createdAt).toEqual(leafChange.createdAt);
     });
   });
 
