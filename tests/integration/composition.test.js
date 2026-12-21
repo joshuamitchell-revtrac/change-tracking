@@ -601,4 +601,54 @@ describe('composition tracking', () => {
       parent_ID: compositionEntry.ID
     });
   });
+
+  it('links child changes to the right parent when the backlink lists the composite key in a different order', async () => {
+    const { ChangeView } = (await cds.connect.to('AdminService')).entities;
+    // FkOrderChild.parent lists FkOrderParent's keys (a, b) as { b, a }.
+    // A second parent with the key values swapped must not be picked up instead.
+    const x = cds.utils.uuid().slice(0, 8);
+    const y = cds.utils.uuid().slice(0, 4);
+    await POST(`/odata/v4/variant-testing/FkOrderParent`, { a: x, b: y, name: 'Parent x-y' });
+    await POST(`/odata/v4/variant-testing/FkOrderParent`, { a: y, b: x, name: 'Parent y-x' });
+
+    const childID = cds.utils.uuid();
+    await POST(`/odata/v4/variant-testing/FkOrderParent(a='${x}',b='${y}')/children`, { ID: childID, note: 'Child note' });
+
+    const noteChange = await SELECT.one.from(ChangeView).where({ entityKey: childID, attribute: 'note' });
+    expect(noteChange).toMatchObject({ modification: 'create', valueChangedTo: 'Child note' });
+    const parentEntry = await SELECT.one.from(ChangeView).where({ ID: noteChange.parent_ID });
+    expect(parentEntry).toMatchObject({
+      entity: 'sap.change_tracking.FkOrderParent',
+      attribute: 'children',
+      valueDataType: 'cds.Composition',
+      entityKey: `${x.length},${x};${y.length},${y}`,
+      objectID: 'Parent x-y',
+      parent_ID: null
+    });
+  });
+
+  it('links child changes to the right parent when an unmanaged backlink lists the composite key in a different order', async () => {
+    const { ChangeView } = (await cds.connect.to('AdminService')).entities;
+    // FkOrderUChild.parent is `on parent.b = parent_b and parent.a = parent_a`, FkOrderUParent's keys are (a, b).
+    // A second parent with the key values swapped must not be picked up instead.
+    const x = cds.utils.uuid().slice(0, 8);
+    const y = cds.utils.uuid().slice(0, 4);
+    await POST(`/odata/v4/variant-testing/FkOrderUParent`, { a: x, b: y, name: 'Parent x-y' });
+    await POST(`/odata/v4/variant-testing/FkOrderUParent`, { a: y, b: x, name: 'Parent y-x' });
+
+    const childID = cds.utils.uuid();
+    await POST(`/odata/v4/variant-testing/FkOrderUChild`, { ID: childID, parent_a: x, parent_b: y, note: 'Child note' });
+
+    const noteChange = await SELECT.one.from(ChangeView).where({ entityKey: childID, attribute: 'note' });
+    expect(noteChange).toMatchObject({ modification: 'create', valueChangedTo: 'Child note' });
+    const parentEntry = await SELECT.one.from(ChangeView).where({ ID: noteChange.parent_ID });
+    expect(parentEntry).toMatchObject({
+      entity: 'sap.change_tracking.FkOrderUParent',
+      attribute: 'children',
+      valueDataType: 'cds.Composition',
+      entityKey: `${x.length},${x};${y.length},${y}`,
+      objectID: 'Parent x-y',
+      parent_ID: null
+    });
+  });
 });

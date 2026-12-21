@@ -357,6 +357,51 @@ describe('change log generation', () => {
     });
   });
 
+  describe('3-level composition hierarchy whose leaf backlink lists the composite key out of order (FkOrderRoot -> FkOrderMid -> FkOrderLeaf)', () => {
+    // FkOrderLeaf.mid lists FkOrderMid's keys (region, seq) as { seq, region }. A sibling
+    // mid under another root with the key values swapped must not be picked up instead.
+    async function createSwappedMids() {
+      const x = cds.utils.uuid().slice(0, 8);
+      const y = cds.utils.uuid().slice(0, 4);
+      const rootID = cds.utils.uuid();
+      const otherRootID = cds.utils.uuid();
+      const leafID = cds.utils.uuid();
+      await POST(`/odata/v4/variant-testing/FkOrderRoot`, { ID: rootID, title: 'Root', mids: [{ region: x, seq: y, name: 'Mid x-y', leaves: [{ ID: leafID, note: 'Leaf note' }] }] });
+      await POST(`/odata/v4/variant-testing/FkOrderRoot`, { ID: otherRootID, title: 'Other root', mids: [{ region: y, seq: x, name: 'Mid y-x' }] });
+      return { x, y, rootID, leafID, midKey: `${x.length},${x};${y.length},${y}` };
+    }
+
+    async function expectChainToRightRoot(noteChange, h) {
+      const { ChangeView } = (await cds.connect.to('AdminService')).entities;
+      const midComp = await SELECT.one.from(ChangeView).where({ ID: noteChange.parent_ID });
+      expect(midComp).toMatchObject({ entity: 'sap.change_tracking.FkOrderMid', attribute: 'leaves', valueDataType: 'cds.Composition', entityKey: h.midKey, objectID: 'Mid x-y' });
+      const rootComp = await SELECT.one.from(ChangeView).where({ ID: midComp.parent_ID });
+      // Ancestor composition entry shows the affected child (FkOrderMid objectID: [name])
+      expect(rootComp).toMatchObject({ entity: 'sap.change_tracking.FkOrderRoot', attribute: 'mids', valueDataType: 'cds.Composition', entityKey: h.rootID, objectID: 'Mid x-y', parent_ID: null });
+    }
+
+    it('links a new leaf through its own mid to its own root', async () => {
+      const h = await createSwappedMids();
+      const { ChangeView } = (await cds.connect.to('AdminService')).entities;
+      const newLeafID = cds.utils.uuid();
+      await POST(`/odata/v4/variant-testing/FkOrderMid(region='${h.x}',seq='${h.y}')/leaves`, { ID: newLeafID, note: 'New leaf note' });
+
+      const noteChange = await SELECT.one.from(ChangeView).where({ entityKey: newLeafID, attribute: 'note' });
+      expect(noteChange).toMatchObject({ modification: 'create', valueChangedTo: 'New leaf note' });
+      await expectChainToRightRoot(noteChange, h);
+    });
+
+    it('links an updated leaf through its own mid to its own root', async () => {
+      const h = await createSwappedMids();
+      const { ChangeView } = (await cds.connect.to('AdminService')).entities;
+      await PATCH(`/odata/v4/variant-testing/FkOrderLeaf(ID=${h.leafID})`, { note: 'Leaf note updated' });
+
+      const noteChange = await SELECT.one.from(ChangeView).where({ entityKey: h.leafID, attribute: 'note', modification: 'update' });
+      expect(noteChange).toMatchObject({ valueChangedFrom: 'Leaf note', valueChangedTo: 'Leaf note updated' });
+      await expectChainToRightRoot(noteChange, h);
+    });
+  });
+
   it('tracks changes when custom actions modify entities in the composition hierarchy', async () => {
     const adminService = await cds.connect.to('AdminService');
     const { ChangeView } = adminService.entities;

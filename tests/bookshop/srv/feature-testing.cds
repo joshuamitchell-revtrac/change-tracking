@@ -54,6 +54,15 @@ service VariantTesting {
   entity CkMid  as projection on my.CkMid;
   entity CkLeaf as projection on my.CkLeaf;
 
+  // Backlinks listing the parent's composite key out of key declaration order
+  entity FkOrderParent as projection on my.FkOrderParent;
+  entity FkOrderChild  as projection on my.FkOrderChild;
+  entity FkOrderUParent as projection on my.FkOrderUParent;
+  entity FkOrderUChild  as projection on my.FkOrderUChild;
+  entity FkOrderRoot   as projection on my.FkOrderRoot;
+  entity FkOrderMid    as projection on my.FkOrderMid;
+  entity FkOrderLeaf   as projection on my.FkOrderLeaf;
+
   // Full projection exposes both tracked fields, restricted to admin.
   @restrict: [{ grant: '*', to: 'admin' }]
   entity ProjectionScopedFull as projection on my.ProjectionScoped;

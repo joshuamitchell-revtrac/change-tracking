@@ -236,6 +236,57 @@ entity CkLeaf : cuid {
   note : String @changelog;
 }
 
+// Backlinks that list the parent's composite key in a different order than the
+// parent declares it (2-level and 3-level): changes must still be linked to the
+// parent's own entityKey, not to a parent with swapped key values.
+@changelog: [name]
+entity FkOrderParent {
+  key a        : String;
+  key b        : String;
+      name     : String;
+      children : Composition of many FkOrderChild on children.parent = $self;
+}
+
+entity FkOrderChild : cuid {
+  parent : Association to one FkOrderParent { b, a };
+  note   : String @changelog;
+}
+
+@changelog: [name]
+entity FkOrderUParent {
+  key a        : String;
+  key b        : String;
+      name     : String;
+      children : Composition of many FkOrderUChild on children.parent = $self;
+}
+
+// Unmanaged backlink whose on-condition lists FkOrderUParent's keys (a, b) as b, a
+entity FkOrderUChild : cuid {
+  parent_a : String;
+  parent_b : String;
+  parent   : Association to one FkOrderUParent on parent.b = parent_b and parent.a = parent_a;
+  note     : String @changelog;
+}
+
+entity FkOrderRoot : cuid {
+  title : String;
+  mids  : Composition of many FkOrderMid on mids.root = $self;
+}
+
+@changelog: [name]
+entity FkOrderMid {
+  key region : String;
+  key seq    : String;
+      root   : Association to one FkOrderRoot;
+      name   : String;
+      leaves : Composition of many FkOrderLeaf on leaves.mid = $self;
+}
+
+entity FkOrderLeaf : cuid {
+  mid  : Association to one FkOrderMid { seq, region };
+  note : String @changelog;
+}
+
 // a full projection and a narrow one that excludes `secret`. Used to check whether
 // /changes on the narrow projection leaks changelog rows for the hidden field.
 entity ProjectionScoped : cuid {
