@@ -601,4 +601,47 @@ describe('composition tracking', () => {
       parent_ID: compositionEntry.ID
     });
   });
+
+  it('records the composition objectID from a parent element for a composition of many', async () => {
+    const variantService = await cds.connect.to('VariantTesting');
+    const { ChangeView } = variantService.entities;
+
+    const parentKey = cds.utils.uuid();
+    const label = `Parent ${parentKey.slice(0, 8)}`;
+    const itemID = cds.utils.uuid();
+    await POST(`/odata/v4/variant-testing/ParentObjectIDParent`, { code: parentKey, label });
+
+    // Each step runs in its own transaction and must log the child change under a fresh
+    // composition entry on the parent whose objectID is the parent's `label` (@changelog: [label])
+    const expectLinkedToParent = async (modification, valueChangedFrom, valueChangedTo) => {
+      const childChange = await SELECT.one.from(ChangeView).where({
+        entity: 'sap.change_tracking.ParentObjectIDItem',
+        entityKey: itemID,
+        attribute: 'title',
+        modification
+      });
+      expect(childChange).toMatchObject({ valueChangedFrom, valueChangedTo });
+
+      const compositionEntries = await SELECT.from(ChangeView).where({
+        entity: 'sap.change_tracking.ParentObjectIDParent',
+        entityKey: parentKey,
+        attribute: 'items',
+        valueDataType: 'cds.Composition',
+        transactionID: childChange.transactionID
+      });
+      expect(compositionEntries.length).toEqual(1);
+      expect(compositionEntries[0]).toMatchObject({ modification: 'update', parent_ID: null });
+      expect(compositionEntries[0].objectID).toEqual(label);
+      expect(childChange.parent_ID).toEqual(compositionEntries[0].ID);
+    };
+
+    await POST(`/odata/v4/variant-testing/ParentObjectIDItem`, { ID: itemID, parent_code: parentKey, title: 'first' });
+    await expectLinkedToParent('create', null, 'first');
+
+    await PATCH(`/odata/v4/variant-testing/ParentObjectIDItem(ID=${itemID})`, { title: 'second' });
+    await expectLinkedToParent('update', 'first', 'second');
+
+    await DELETE(`/odata/v4/variant-testing/ParentObjectIDItem(ID=${itemID})`);
+    await expectLinkedToParent('delete', 'second', null);
+  });
 });

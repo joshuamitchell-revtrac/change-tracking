@@ -219,3 +219,16 @@ entity ProjectionScoped : cuid {
   publicField : String @changelog;
   secret      : String @changelog;
 }
+
+// Composition whose @changelog references an element of the parent (see change-logs.cds)
+entity ParentObjectIDParent {
+  key code  : String;
+      label : String;
+      items : Composition of many ParentObjectIDItem
+                on items.parent = $self;
+}
+
+entity ParentObjectIDItem : cuid {
+  parent : Association to one ParentObjectIDParent;
+  title  : String;
+}

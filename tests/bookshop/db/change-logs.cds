@@ -167,3 +167,11 @@ annotate bookshop.AuthorsWithLongerChangelog with @(changelog: [
   name         @changelog;
   placeOfBirth @changelog;
 };
+
+annotate change_tracking.ParentObjectIDParent with {
+  items @changelog: [label];
+}
+
+annotate change_tracking.ParentObjectIDItem with {
+  title @changelog;
+}
