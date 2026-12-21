@@ -5,6 +5,8 @@ const bookshop = path.resolve(__dirname, './../bookshop');
 const { defaults, POST, PATCH, DELETE, GET } = cds.test(bookshop);
 defaults.auth = { username: 'alice', password: '' };
 
+const isHana = cds.env.requires?.db?.kind === 'hana';
+
 describe('CDS Features', () => {
   describe('@Common.Timezone handling', () => {
     let testingSRV;
@@ -799,6 +801,22 @@ describe('CDS Features', () => {
       changes = await largeTextUpdates(ChangeView, recordID);
       expect(changes.length).toEqual(3);
       expect(changes.some((c) => c.valueChangedFrom === 'second' && c.valueChangedTo === null)).toEqual(true);
+    });
+
+    // HANA compares TO_NVARCHAR() of the NCLOB, which is not verified for values beyond 5000 characters
+    it.skipIf(isHana)('logs a LargeString change beyond the 5000 logged characters', async () => {
+      const { ChangeView } = (await cds.connect.to('VariantTesting')).entities;
+      const recordID = cds.utils.uuid();
+      const prefix = 'L'.repeat(5500);
+
+      await POST(`/odata/v4/variant-testing/DifferentFieldTypes`, { ID: recordID, title: 't1', largeText: `${prefix}a` });
+      await PATCH(`/odata/v4/variant-testing/DifferentFieldTypes(ID=${recordID})`, { largeText: `${prefix}b` });
+
+      const changes = await largeTextUpdates(ChangeView, recordID);
+      expect(changes.length).toEqual(1);
+      // Both logged values are truncated to the same 5000 characters
+      expect(changes[0].valueChangedFrom).toEqual(`${'L'.repeat(4997)}...`);
+      expect(changes[0].valueChangedTo).toEqual(`${'L'.repeat(4997)}...`);
     });
   });
 
