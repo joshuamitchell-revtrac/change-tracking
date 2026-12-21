@@ -564,6 +564,27 @@ describe('CDS Features', () => {
         parent_ID: null
       });
     });
+
+    it('resolves attribute labels per entity when same-named elements have different labels', async () => {
+      const IDA = cds.utils.uuid();
+      const IDB = cds.utils.uuid();
+      await POST(`/odata/v4/variant-testing/LabelCollisionA`, { ID: IDA, name: 'a', title: 'a' });
+      await POST(`/odata/v4/variant-testing/LabelCollisionB`, { ID: IDB, name: 'b', title: 'b' });
+
+      const labelsOf = async (entitySet, ID, locale) => {
+        const {
+          data: { value: changes }
+        } = await GET(`/odata/v4/variant-testing/${entitySet}(ID=${ID})/changes`, {
+          headers: { 'Accept-Language': locale }
+        });
+        return Object.fromEntries(changes.filter((c) => c.modification === 'create').map((c) => [c.attribute, c.attributeLabel]));
+      };
+
+      expect(await labelsOf('LabelCollisionA', IDA, 'en')).toEqual({ name: 'Name A', title: 'Collision A Title' });
+      expect(await labelsOf('LabelCollisionB', IDB, 'en')).toEqual({ name: 'Name B', title: 'Collision B Title' });
+      expect(await labelsOf('LabelCollisionA', IDA, 'de')).toEqual({ name: 'Bezeichnung A', title: 'Collision A Title' });
+      expect(await labelsOf('LabelCollisionB', IDB, 'de')).toEqual({ name: 'Bezeichnung B', title: 'Collision B Title' });
+    });
   });
 
   describe('unsupported data types', () => {

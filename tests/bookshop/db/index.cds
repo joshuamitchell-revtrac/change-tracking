@@ -219,3 +219,16 @@ entity ProjectionScoped : cuid {
   publicField : String @changelog;
   secret      : String @changelog;
 }
+
+// Two entities whose tracked elements share their names but carry different labels
+// (i18n-key labels for `name`, plain-text labels for `title`). Each change entry must
+// show the label of its own entity's element, not the one of a same-named element elsewhere.
+entity LabelCollisionA : cuid {
+  name  : String @title: '{i18n>labelCollisionA.name}' @changelog;
+  title : String @title: 'Collision A Title'           @changelog;
+}
+
+entity LabelCollisionB : cuid {
+  name  : String @title: '{i18n>labelCollisionB.name}' @changelog;
+  title : String @title: 'Collision B Title'           @changelog;
+}
