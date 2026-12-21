@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/).
 
 ### Fixed
 - `cds build` no longer crashes with `Cannot read properties of undefined (reading 'projection')` for service projections on entities with parameters
+- On SQLite, writing a child of a composition of many whose `@changelog` references parent elements (e.g. `@changelog: [name]`) no longer fails with `no such column`; the composition entry's objectID is read from the parent as on the other databases
 
 ## Version 2.2.3 - 2026-10-09
 
