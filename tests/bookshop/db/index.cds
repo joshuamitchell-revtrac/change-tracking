@@ -219,3 +219,11 @@ entity ProjectionScoped : cuid {
   publicField : String @changelog;
   secret      : String @changelog;
 }
+
+// Exposed through projections on service projections (see VariantTesting and VariantTestingConsumer).
+// Used to check that /changes of a nested projection resolves to this DB entity.
+entity NestedProjectionBase : cuid {
+  title  : String @changelog;
+  note   : String @changelog;
+  secret : String @changelog;
+}

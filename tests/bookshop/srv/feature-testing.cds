@@ -56,6 +56,13 @@ service VariantTesting {
   @restrict: [{ grant: '*', to: 'support' }]
   entity ProjectionScopedNarrow as projection on my.ProjectionScoped excluding { secret };
 
+  // Projections on a service projection; /changes must still resolve to my.NestedProjectionBase.
+  entity NestedProjectionMid as projection on my.NestedProjectionBase;
+  entity NestedProjectionTop as projection on NestedProjectionMid;
+  // Renames a tracked field one level down, then renames another one and excludes a third on top.
+  entity NestedProjectionRenamed as projection on my.NestedProjectionBase { ID, title as heading, note, secret };
+  entity NestedProjectionNarrow as projection on NestedProjectionRenamed { *, note as remark } excluding { note, secret };
+
   // Test for DB-level view shadowing the composition parent mapping
   entity VersionWithAssignments as projection on my.VersionWithAssignments;
   entity VersionAssignment       as projection on my.VersionAssignment;
@@ -71,6 +78,12 @@ service VariantTesting {
     plainDateTime as renamedPlain,
     timeZone as renamedTimezone
   };
+}
+
+// Projection in a second service on a projection of the first one
+@path: 'variant-testing-consumer'
+service VariantTestingConsumer {
+  entity NestedProjectionTop as projection on VariantTesting.NestedProjectionMid;
 }
 
 // Test: changes facet nested in CollectionFacet targeting changes/@UI.LineItem — plugin must not add a duplicate

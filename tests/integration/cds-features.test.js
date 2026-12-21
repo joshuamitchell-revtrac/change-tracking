@@ -534,6 +534,59 @@ describe('CDS Features', () => {
     expect(parseFloat(numberLog.valueChangedTo)).toBe(1);
   });
 
+  describe('projections on service projections', () => {
+    // Creates and updates a NestedProjectionBase record via the base-level projection and returns its key
+    const createAndUpdate = async () => {
+      const ID = cds.utils.uuid();
+      await POST(`/odata/v4/variant-testing/NestedProjectionMid`, { ID, title: 'title-v1', note: 'note-v1', secret: 'secret-v1' });
+      await PATCH(`/odata/v4/variant-testing/NestedProjectionMid(ID=${ID})`, { title: 'title-v2', note: 'note-v2', secret: 'secret-v2' });
+      return ID;
+    };
+
+    const readChanges = async (url) => {
+      const {
+        data: { value }
+      } = await GET(`${url}/changes?$select=entity,entityKey,attribute,modification,valueChangedFrom,valueChangedTo`);
+      return value
+        .map(({ entity, entityKey, attribute, modification, valueChangedFrom, valueChangedTo }) => ({ entity, entityKey, attribute, modification, valueChangedFrom, valueChangedTo }))
+        .sort((a, b) => a.attribute.localeCompare(b.attribute) || a.modification.localeCompare(b.modification));
+    };
+
+    const expectedRow = (ID, attribute, modification) => ({
+      entity: 'sap.change_tracking.NestedProjectionBase',
+      entityKey: ID,
+      attribute,
+      modification,
+      valueChangedFrom: modification === 'create' ? null : `${attribute}-v1`,
+      valueChangedTo: modification === 'create' ? `${attribute}-v1` : `${attribute}-v2`
+    });
+
+    it('returns the changes of the DB entity for a projection on a projection in the same service', async () => {
+      const ID = await createAndUpdate();
+
+      const changes = await readChanges(`/odata/v4/variant-testing/NestedProjectionTop(ID=${ID})`);
+      expect(changes).toEqual(['note', 'secret', 'title'].flatMap((attribute) => [expectedRow(ID, attribute, 'create'), expectedRow(ID, attribute, 'update')]));
+      // same history as the projection directly on the DB entity
+      expect(changes).toEqual(await readChanges(`/odata/v4/variant-testing/NestedProjectionMid(ID=${ID})`));
+    });
+
+    it('returns the changes of the DB entity for a projection on a projection of another service', async () => {
+      const ID = await createAndUpdate();
+
+      const changes = await readChanges(`/odata/v4/variant-testing-consumer/NestedProjectionTop(ID=${ID})`);
+      expect(changes).toEqual(['note', 'secret', 'title'].flatMap((attribute) => [expectedRow(ID, attribute, 'create'), expectedRow(ID, attribute, 'update')]));
+    });
+
+    // NestedProjectionRenamed renames `title` to `heading`; NestedProjectionNarrow on top of it renames
+    // `note` to `remark` and excludes `secret`. Change rows carry the DB element names.
+    it('scopes the changes of a nested projection to the fields exposed along the projection chain', async () => {
+      const ID = await createAndUpdate();
+
+      const changes = await readChanges(`/odata/v4/variant-testing/NestedProjectionNarrow(ID=${ID})`);
+      expect(changes).toEqual(['note', 'title'].flatMap((attribute) => [expectedRow(ID, attribute, 'create'), expectedRow(ID, attribute, 'update')]));
+    });
+  });
+
   describe('localization', () => {
     it('localizes change view entries correctly when queried without filter parameters', async () => {
       const variantTesting = await cds.connect.to('VariantTesting');
