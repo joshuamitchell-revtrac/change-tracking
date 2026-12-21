@@ -261,6 +261,121 @@ describe('change log generation', () => {
         valueChangedTo: null
       });
     });
+
+    it('does not log a composition entry when a child is updated without changing tracked values', async () => {
+      const variantTesting = await cds.connect.to('VariantTesting');
+      const { ChangeView } = variantTesting.entities;
+
+      const grandRootID = cds.utils.uuid();
+      const rootID = cds.utils.uuid();
+
+      await POST(`/odata/v4/variant-testing/GrandRootSample`, {
+        ID: grandRootID,
+        title: 'GrandRoot title',
+        children: [{ ID: rootID, title: 'Root title' }]
+      });
+
+      const changesBefore = await SELECT.from(ChangeView).where`entityKey in ${[grandRootID, rootID]}`;
+      expect(changesBefore.length).toBeGreaterThan(0);
+      const transactionID = changesBefore[0].transactionID;
+
+      // Send the tracked value unchanged
+      await PATCH(`/odata/v4/variant-testing/RootSample(ID='${rootID}')`, { title: 'Root title' });
+
+      const changes = await SELECT.from(ChangeView).where`entityKey in ${[grandRootID, rootID]} and transactionID != ${transactionID}`;
+      expect(changes).toEqual([]);
+    });
+
+    it('does not log composition entries on any ancestor level when the deepest entity is updated without changing tracked values', async () => {
+      const variantTesting = await cds.connect.to('VariantTesting');
+      const { ChangeView } = variantTesting.entities;
+
+      const grandRootID = cds.utils.uuid();
+      const rootID = cds.utils.uuid();
+      const lvl1ID = cds.utils.uuid();
+      const lvl2ID = cds.utils.uuid();
+
+      await POST(`/odata/v4/variant-testing/GrandRootSample`, {
+        ID: grandRootID,
+        title: 'GrandRoot title',
+        children: [
+          {
+            ID: rootID,
+            title: 'Root title',
+            children: [{ ID: lvl1ID, title: 'Level1 title', children: [{ ID: lvl2ID, title: 'Level2 title', order: 1 }] }]
+          }
+        ]
+      });
+
+      const changesBefore = await SELECT.from(ChangeView).where`entityKey in ${[grandRootID, rootID, lvl1ID, lvl2ID]}`;
+      expect(changesBefore.length).toBeGreaterThan(0);
+      const transactionID = changesBefore[0].transactionID;
+
+      // Send all tracked values of the deepest entity unchanged
+      await PATCH(`/odata/v4/variant-testing/Level2Sample(ID='${lvl2ID}')`, { title: 'Level2 title', order: 1 });
+
+      const changes = await SELECT.from(ChangeView).where`entityKey in ${[grandRootID, rootID, lvl1ID, lvl2ID]} and transactionID != ${transactionID}`;
+      expect(changes).toEqual([]);
+    });
+
+    it('logs only the composition chain of the changed child when a deep update sends unchanged children', async () => {
+      const variantTesting = await cds.connect.to('VariantTesting');
+      const { ChangeView } = variantTesting.entities;
+
+      const grandRootID = cds.utils.uuid();
+      const rootAID = cds.utils.uuid();
+      const rootBID = cds.utils.uuid();
+      const lvl1AID = cds.utils.uuid();
+      const lvl1BID = cds.utils.uuid();
+      const allKeys = [grandRootID, rootAID, rootBID, lvl1AID, lvl1BID];
+
+      const children = [
+        { ID: rootAID, title: 'Root A', children: [{ ID: lvl1AID, title: 'Level1 A' }] },
+        { ID: rootBID, title: 'Root B', children: [{ ID: lvl1BID, title: 'Level1 B' }] }
+      ];
+      await POST(`/odata/v4/variant-testing/GrandRootSample`, { ID: grandRootID, title: 'GrandRoot title', children });
+
+      const changesBefore = await SELECT.from(ChangeView).where`entityKey in ${allKeys}`;
+      expect(changesBefore.length).toBeGreaterThan(0);
+      const transactionID = changesBefore[0].transactionID;
+
+      // Deep update sending every child; only Level1 B's title differs
+      children[1].children[0].title = 'Level1 B updated';
+      await PATCH(`/odata/v4/variant-testing/GrandRootSample(ID='${grandRootID}')`, { title: 'GrandRoot title', children });
+
+      const changes = await SELECT.from(ChangeView).where`entityKey in ${allKeys} and transactionID != ${transactionID}`;
+      expect(changes.map((c) => `${c.entity}(${c.entityKey}).${c.attribute}`).sort()).toEqual(
+        [`sap.change_tracking.GrandRootSample(${grandRootID}).children`, `sap.change_tracking.RootSample(${rootBID}).children`, `sap.change_tracking.Level1Sample(${lvl1BID}).title`].sort()
+      );
+
+      const grandRootChange = changes.find((c) => c.entityKey === grandRootID);
+      expect(grandRootChange).toMatchObject({
+        entity: 'sap.change_tracking.GrandRootSample',
+        attribute: 'children',
+        modification: 'update',
+        parent_ID: null,
+        valueDataType: 'cds.Composition'
+      });
+
+      const rootBChange = changes.find((c) => c.entityKey === rootBID);
+      expect(rootBChange).toMatchObject({
+        entity: 'sap.change_tracking.RootSample',
+        attribute: 'children',
+        modification: 'update',
+        parent_ID: grandRootChange.ID,
+        valueDataType: 'cds.Composition'
+      });
+
+      const lvl1BChange = changes.find((c) => c.entityKey === lvl1BID);
+      expect(lvl1BChange).toMatchObject({
+        entity: 'sap.change_tracking.Level1Sample',
+        attribute: 'title',
+        modification: 'update',
+        parent_ID: rootBChange.ID,
+        valueChangedFrom: 'Level1 B',
+        valueChangedTo: 'Level1 B updated'
+      });
+    });
   });
 
   it('tracks changes when custom actions modify entities in the composition hierarchy', async () => {

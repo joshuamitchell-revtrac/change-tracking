@@ -1149,4 +1149,119 @@ describe('composition tracking (draft)', () => {
       });
     });
   });
+
+  describe('Unchanged children', () => {
+    it('does not log composition entries when a draft is activated without changes', async () => {
+      const variantTesting = await cds.connect.to('VariantTesting');
+      const { ChangeView } = variantTesting.entities;
+
+      const parentID = cds.utils.uuid();
+      const childID = cds.utils.uuid();
+      const aspectOneID = cds.utils.uuid();
+      const aspectManyID = cds.utils.uuid();
+      const explicitOneID = cds.utils.uuid();
+      const explicitManyID = cds.utils.uuid();
+      const allKeys = [parentID, childID, aspectOneID, aspectManyID, explicitOneID, explicitManyID];
+
+      await POST(`/odata/v4/variant-testing/TrackingComposition`, {
+        ID: parentID,
+        name: 'Test Parent',
+        children: [{ ID: childID, title: 'Child', price: 1.0 }],
+        childrenAspectOne: { ID: aspectOneID, aspect: 'Aspect one' },
+        childrenAspectMany: [{ ID: aspectManyID, aspect: 'Aspect many' }],
+        childrenExplicitOne: { ID: explicitOneID, title: 'Explicit one', price: 2.0 },
+        childrenExplicitMany: [{ ID: explicitManyID, title: 'Explicit many', price: 3.0 }]
+      });
+      await POST(`/odata/v4/variant-testing/TrackingComposition(ID=${parentID},IsActiveEntity=false)/VariantTesting.draftActivate`, {});
+
+      const changesBefore = await SELECT.from(ChangeView).where`entityKey in ${allKeys}`;
+      expect(changesBefore.length).toBeGreaterThan(0);
+      const transactionID = changesBefore[0].transactionID;
+
+      await POST(`/odata/v4/variant-testing/TrackingComposition(ID=${parentID},IsActiveEntity=true)/VariantTesting.draftEdit`, {});
+      await POST(`/odata/v4/variant-testing/TrackingComposition(ID=${parentID},IsActiveEntity=false)/VariantTesting.draftActivate`, {});
+
+      const changes = await SELECT.from(ChangeView).where`entityKey in ${allKeys} and transactionID != ${transactionID}`;
+      expect(changes).toEqual([]);
+    });
+
+    it('does not log a composition-of-one entry when a draft is activated without changes', async () => {
+      const adminService = await cds.connect.to('AdminService');
+      const { ChangeView } = adminService.entities;
+
+      const bookStoreID = cds.utils.uuid();
+      const registryID = cds.utils.uuid();
+
+      await POST(`/odata/v4/admin/BookStores`, {
+        ID: bookStoreID,
+        name: 'Test Bookstore',
+        registry: { ID: registryID, code: 'TEST-REG', validOn: '2022-10-15' }
+      });
+      await POST(`/odata/v4/admin/BookStores(ID=${bookStoreID},IsActiveEntity=false)/AdminService.draftActivate`, {});
+
+      const changesBefore = await SELECT.from(ChangeView).where`entityKey in ${[bookStoreID, registryID]}`;
+      expect(changesBefore.length).toBeGreaterThan(0);
+      const transactionID = changesBefore[0].transactionID;
+
+      await POST(`/odata/v4/admin/BookStores(ID=${bookStoreID},IsActiveEntity=true)/AdminService.draftEdit`, {});
+      await POST(`/odata/v4/admin/BookStores(ID=${bookStoreID},IsActiveEntity=false)/AdminService.draftActivate`, {});
+
+      const changes = await SELECT.from(ChangeView).where`entityKey in ${[bookStoreID, registryID]} and transactionID != ${transactionID}`;
+      expect(changes).toEqual([]);
+    });
+
+    it('logs only the changed child when a draft with unchanged siblings is activated', async () => {
+      const variantTesting = await cds.connect.to('VariantTesting');
+      const { ChangeView } = variantTesting.entities;
+
+      const parentID = cds.utils.uuid();
+      const child1ID = cds.utils.uuid();
+      const child2ID = cds.utils.uuid();
+      const explicitOneID = cds.utils.uuid();
+      const explicitManyID = cds.utils.uuid();
+      const allKeys = [parentID, child1ID, child2ID, explicitOneID, explicitManyID];
+
+      await POST(`/odata/v4/variant-testing/TrackingComposition`, {
+        ID: parentID,
+        name: 'Test Parent',
+        children: [
+          { ID: child1ID, title: 'Child 1', price: 1.0 },
+          { ID: child2ID, title: 'Child 2', price: 2.0 }
+        ],
+        childrenExplicitOne: { ID: explicitOneID, title: 'Explicit one', price: 3.0 },
+        childrenExplicitMany: [{ ID: explicitManyID, title: 'Explicit many', price: 4.0 }]
+      });
+      await POST(`/odata/v4/variant-testing/TrackingComposition(ID=${parentID},IsActiveEntity=false)/VariantTesting.draftActivate`, {});
+
+      const changesBefore = await SELECT.from(ChangeView).where`entityKey in ${allKeys}`;
+      expect(changesBefore.length).toBeGreaterThan(0);
+      const transactionID = changesBefore[0].transactionID;
+
+      await POST(`/odata/v4/variant-testing/TrackingComposition(ID=${parentID},IsActiveEntity=true)/VariantTesting.draftEdit`, {});
+      await PATCH(`/odata/v4/variant-testing/ComposedEntities(ID=${child2ID},IsActiveEntity=false)`, { title: 'Child 2 updated' });
+      await POST(`/odata/v4/variant-testing/TrackingComposition(ID=${parentID},IsActiveEntity=false)/VariantTesting.draftActivate`, {});
+
+      const changes = await SELECT.from(ChangeView).where`entityKey in ${allKeys} and transactionID != ${transactionID}`;
+      expect(changes.map((c) => `${c.entity}(${c.entityKey}).${c.attribute}`).sort()).toEqual([`sap.change_tracking.TrackingComposition(${parentID}).children`, `sap.change_tracking.ComposedEntities(${child2ID}).title`].sort());
+
+      const parentChange = changes.find((c) => c.entityKey === parentID);
+      expect(parentChange).toMatchObject({
+        entity: 'sap.change_tracking.TrackingComposition',
+        attribute: 'children',
+        modification: 'update',
+        parent_ID: null,
+        valueDataType: 'cds.Composition'
+      });
+
+      const childChange = changes.find((c) => c.entityKey === child2ID);
+      expect(childChange).toMatchObject({
+        entity: 'sap.change_tracking.ComposedEntities',
+        attribute: 'title',
+        modification: 'update',
+        parent_ID: parentChange.ID,
+        valueChangedFrom: 'Child 2',
+        valueChangedTo: 'Child 2 updated'
+      });
+    });
+  });
 });
