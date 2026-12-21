@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/).
 
 ### Fixed
 - `cds build` no longer crashes with `Cannot read properties of undefined (reading 'projection')` for service projections on entities with parameters
-- H2 triggers no longer log an `update` change for an unchanged `LargeString` element on every update of its row
+- H2 triggers no longer log an `update` change for an unchanged `LargeString`, arrayed (`many`) or `Map` element on every update of its row
 
 ## Version 2.2.3 - 2026-10-09
 
