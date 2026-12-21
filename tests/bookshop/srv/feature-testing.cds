@@ -19,6 +19,8 @@ service VariantTesting {
   entity ExplicitCompositionMany as projection on my.ExplicitCompositionMany;
 
   entity CompositeKeyParent as projection on my.CompositeKeyParent;
+  entity CompositeKeyFKParent as projection on my.CompositeKeyFKParent;
+  entity CompositeKeyFKChild  as projection on my.CompositeKeyFKChild;
 
   entity ObjectIdFallbackParent as projection on my.ObjectIdFallbackParent;
 

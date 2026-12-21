@@ -607,10 +607,10 @@ describe('composition tracking', () => {
     const isJava = cds.env.env === 'java';
     const nullKeyCompositionEntries = (where) => SELECT.from('sap.changelog.Changes').where({ valueDataType: 'cds.Composition', entityKey: null, ...where });
 
-    // The "no NULL entityKey" assertions for composition of many only run on H2, where the behaviour is verified.
-    // Known gap elsewhere: the SQLite trigger still writes (unlinked) composition entries with a NULL entityKey for a
-    // composition-of-many child without parent, the Postgres trigger additionally links the child's changes to them,
-    // and HANA is expected to write one for a deep insert that creates a child before its parent row exists.
+    // The "no NULL entityKey" assertions for composition of many only run on H2. Elsewhere, ancestor entries are
+    // written without a NULL check on their key: HANA checks only the foreign key to the immediate parent and still
+    // writes e.g. a GrandRootSample.children entry with a NULL entityKey for a RootSample without grandParent; SQLite
+    // and Postgres write one for the immediate parent as well, and Postgres links the child's changes to it.
     it.skipIf(dbKind === 'postgres')('does not write composition parent entries with a NULL entityKey for a composition of many child without parent', async () => {
       const rootID = cds.utils.uuid();
       const lvl1ID = cds.utils.uuid();
@@ -650,6 +650,37 @@ describe('composition tracking', () => {
       if (isJava) {
         expect(await nullKeyCompositionEntries({ transactionID: lvl2TitleUpdate.transactionID })).toEqual([]);
       }
+    });
+
+    it.skipIf(dbKind === 'postgres')('does not write composition parent entries for a child whose composite parent key is partially NULL', async () => {
+      const year = Math.floor(Math.random() * 9000) + 1000;
+      const code = cds.utils.uuid().slice(0, 8);
+      const orphanID = cds.utils.uuid();
+      const childID = cds.utils.uuid();
+      const childValueChange = (ID) => SELECT.one.from('sap.changelog.Changes').where({ entity: 'sap.change_tracking.CompositeKeyFKChild', entityKey: ID, attribute: 'value' });
+
+      // Only one of the two foreign key columns is set: the child has no parent
+      await POST(`/odata/v4/variant-testing/CompositeKeyFKChild`, { ID: orphanID, parent_year: year, value: 'Orphan' });
+
+      const orphanChange = await childValueChange(orphanID);
+      expect(orphanChange).toMatchObject({ modification: 'create', valueChangedTo: 'Orphan', parent_ID: null });
+      // SQLite still writes an (unlinked) entry with a NULL entityKey here, see above
+      if (dbKind !== 'sqlite') {
+        const entries = await SELECT.from('sap.changelog.Changes').columns('entityKey').where({ entity: 'sap.change_tracking.CompositeKeyFKParent', transactionID: orphanChange.transactionID });
+        expect(entries).toEqual([]);
+      }
+
+      // A child created together with its parent is linked to the parent's composition entry
+      await POST(`/odata/v4/variant-testing/CompositeKeyFKParent`, { year, code, title: 'Parent', children: [{ ID: childID, value: 'Child' }] });
+
+      const childChange = await childValueChange(childID);
+      const compositionEntry = await SELECT.one.from('sap.changelog.Changes').where({ ID: childChange.parent_ID });
+      expect(compositionEntry).toMatchObject({
+        entity: 'sap.change_tracking.CompositeKeyFKParent',
+        entityKey: `${String(year).length},${year};${code.length},${code}`,
+        attribute: 'children',
+        valueDataType: 'cds.Composition'
+      });
     });
 
     it('does not write composition parent entries with a NULL entityKey for a composition of one child without parent', async () => {

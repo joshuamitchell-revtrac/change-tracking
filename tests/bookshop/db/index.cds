@@ -122,6 +122,20 @@ entity CompositeKeyParent {
       };
 }
 
+// Composite-key parent whose children have a non-key (nullable) foreign key to it
+entity CompositeKeyFKParent {
+  key year     : Integer;
+  key code     : String;
+      title    : String @changelog;
+      children : Composition of many CompositeKeyFKChild
+                   on children.parent = $self;
+}
+
+entity CompositeKeyFKChild : cuid {
+  parent : Association to one CompositeKeyFKParent;
+  value  : String @changelog;
+}
+
 @changelog: [title]
 entity ObjectIdFallbackParent : cuid {
   title    : String @changelog;
