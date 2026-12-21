@@ -38,6 +38,11 @@ entity DifferentFieldTypesChildren : cuid {
       double : Double;
 }
 
+// Test for attribute labels containing CSV special characters (delimiter `;` and double quotes)
+entity CsvSpecialCharLabels : cuid {
+      csvSpecialCharLabel : String @title: '{i18n>csvSpecialCharLabels.csvSpecialCharLabel}' @changelog;
+}
+
 // Test for 4-level composition hierarchy: GrandRootSample -> RootSample -> Level1Sample -> Level2Sample
 entity GrandRootSample {
   key ID       : String;

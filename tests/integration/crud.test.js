@@ -268,4 +268,26 @@ describe('change log generation', () => {
     expect(change4.valueChangedFrom).toEqual('false');
     expect(change4.valueChangedTo).toEqual(null);
   });
+
+  it('shows attribute labels containing CSV special characters (delimiter and double quotes) in full', async () => {
+    const testingSRV = await cds.connect.to('VariantTesting');
+    const { ChangeView } = testingSRV.entities;
+
+    const { data: record } = await POST(`/odata/v4/variant-testing/CsvSpecialCharLabels`, {
+      csvSpecialCharLabel: 'some value'
+    });
+
+    const change = await SELECT.one.from(ChangeView).where({
+      entityKey: record.ID,
+      attribute: 'csvSpecialCharLabel',
+      modification: 'create'
+    });
+    expect(change).toMatchObject({
+      entity: 'sap.change_tracking.CsvSpecialCharLabels',
+      attribute: 'csvSpecialCharLabel',
+      attributeLabel: 'Label; with "quotes"',
+      valueChangedFrom: null,
+      valueChangedTo: 'some value'
+    });
+  });
 });

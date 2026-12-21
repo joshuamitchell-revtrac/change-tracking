@@ -20,6 +20,8 @@ service VariantTesting {
 
   entity CompositeKeyParent as projection on my.CompositeKeyParent;
 
+  entity CsvSpecialCharLabels as projection on my.CsvSpecialCharLabels;
+
   entity ObjectIdFallbackParent as projection on my.ObjectIdFallbackParent;
 
   entity ChangeView as projection on change.ChangeView;
