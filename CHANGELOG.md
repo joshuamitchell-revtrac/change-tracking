@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/).
 ### Fixed
 - `cds build` no longer crashes with `Cannot read properties of undefined (reading 'projection')` for service projections on entities with parameters
 - The trigger Java code for H2 no longer writes composition entries without a valid parent key (NULL or partially NULL foreign key, or no parent row) and no longer links the child's changes to them
+- The trigger Java code for H2 no longer links the changes of a composition of one child without parent to another parent's composition entry written in the same transaction, or to the wrong parent's entry when several parents lose their child in one transaction
 
 ## Version 2.2.3 - 2026-10-09
 
