@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/).
 
 ### Fixed
 - `cds build` no longer crashes with `Cannot read properties of undefined (reading 'projection')` for service projections on entities with parameters
+- The H2 label CSV is written to `db/data/gen/` (and removed from `db/data/`), so that a later `cds build --for hana` no longer creates a second table data import for `sap.changelog.i18nKeys`, which made HANA deployments fail. If your project has `db/data/sap.changelog-i18nKeys.csv` under version control, remove it (a HANA build warns while it exists) and drop `.gitignore` entries or build steps that refer to it
 
 ## Version 2.2.3 - 2026-10-09
 
