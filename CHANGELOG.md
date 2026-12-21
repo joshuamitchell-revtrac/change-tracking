@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/).
 
 ### Fixed
 - `cds build` no longer crashes with `Cannot read properties of undefined (reading 'projection')` for service projections on entities with parameters
+- H2: generated lookups of elements named like SQL keywords (e.g. `value`, `order`, `year`, `interval`) no longer fail with HTTP 500 (association labels, compositions of one), fall back to the entity key (objectIDs) or drop the link to the grandparent entry (nested compositions)
 
 ## Version 2.2.3 - 2026-10-09
 
