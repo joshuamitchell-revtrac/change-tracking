@@ -369,6 +369,43 @@ describe('CDS Features', () => {
       expect(change.valueDataType).toEqual('cds.Decimal');
     });
 
+    it('tracked decimal change without scale logs large values in plain notation', async () => {
+      const { DifferentFieldTypes } = cds.entities('sap.change_tracking');
+      const { DifferentFieldTypes: srvDifferentFieldTypes } = cds.entities('VariantTesting');
+      const ID = cds.utils.uuid();
+      const changesOf = () =>
+        SELECT.from({ ref: [{ id: srvDifferentFieldTypes.name, where: [{ ref: ['ID'] }, '=', { val: ID }] }, 'changes'] }).where({
+          entity: 'sap.change_tracking.DifferentFieldTypes',
+          entityKey: ID,
+          attribute: 'number'
+        });
+      // Plain decimal notation (no exponent); a trailing fractional zero part is tolerated
+      // so the assertion does not depend on how a dialect renders an integral decimal.
+      const plain = (n) => new RegExp(`^${n}(\\.0+)?$`);
+
+      await INSERT.into(DifferentFieldTypes).entries({ ID, number: 1000 });
+      await UPDATE.entity(DifferentFieldTypes).where({ ID }).set({ number: 1200000 });
+      // Numerically unchanged value must not produce an update entry
+      await UPDATE.entity(DifferentFieldTypes).where({ ID }).set({ number: '1200000.0' });
+
+      let changes = await changesOf();
+      const create = changes.find((c) => c.modification === 'create');
+      expect(create.valueChangedFrom).toEqual(null);
+      expect(create.valueChangedTo).toMatch(plain(1000));
+
+      const updates = changes.filter((c) => c.modification === 'update');
+      expect(updates.length).toEqual(1);
+      expect(updates[0].valueChangedFrom).toMatch(plain(1000));
+      expect(updates[0].valueChangedTo).toMatch(plain(1200000));
+
+      await cds.delete(DifferentFieldTypes).where({ ID });
+      const { ChangeView } = cds.entities('VariantTesting');
+      changes = await SELECT.from(ChangeView).where({ entityKey: ID, attribute: 'number', modification: 'delete' });
+      expect(changes.length).toEqual(1);
+      expect(changes[0].valueChangedFrom).toMatch(plain(1200000));
+      expect(changes[0].valueChangedTo).toEqual(null);
+    });
+
     it('tracked decimal change from null preserves null in valueChangedFrom', async () => {
       const { DifferentFieldTypes } = cds.entities('sap.change_tracking');
       const { DifferentFieldTypes: srvDifferentFieldTypes } = cds.entities('VariantTesting');
