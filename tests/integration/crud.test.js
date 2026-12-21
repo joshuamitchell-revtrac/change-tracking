@@ -290,4 +290,26 @@ describe('change log generation', () => {
       valueChangedTo: 'some value'
     });
   });
+
+  it('shows attribute labels containing backslashes verbatim', async () => {
+    const testingSRV = await cds.connect.to('VariantTesting');
+    const { ChangeView } = testingSRV.entities;
+
+    const { data: record } = await POST(`/odata/v4/variant-testing/CsvSpecialCharLabels`, {
+      backslashLabel: 'some value'
+    });
+
+    const change = await SELECT.one.from(ChangeView).where({
+      entityKey: record.ID,
+      attribute: 'backslashLabel',
+      modification: 'create'
+    });
+    expect(change).toMatchObject({
+      entity: 'sap.change_tracking.CsvSpecialCharLabels',
+      attribute: 'backslashLabel',
+      attributeLabel: 'Dir C:\\new\\table, share \\\\srv\\q', // backslashes as in the model
+      valueChangedFrom: null,
+      valueChangedTo: 'some value'
+    });
+  });
 });

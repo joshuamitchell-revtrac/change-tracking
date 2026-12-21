@@ -38,9 +38,11 @@ entity DifferentFieldTypesChildren : cuid {
       double : Double;
 }
 
-// Test for attribute labels containing CSV special characters (delimiter `;` and double quotes)
+// Test for attribute labels containing CSV special characters (delimiter `;`, double quotes and backslashes)
 entity CsvSpecialCharLabels : cuid {
       csvSpecialCharLabel : String @title: '{i18n>csvSpecialCharLabels.csvSpecialCharLabel}' @changelog;
+      // backslashes are literal characters in single-quoted CDS strings
+      backslashLabel      : String @title: 'Dir C:\new\table, share \\srv\q' @changelog;
 }
 
 // Test for 4-level composition hierarchy: GrandRootSample -> RootSample -> Level1Sample -> Level2Sample
