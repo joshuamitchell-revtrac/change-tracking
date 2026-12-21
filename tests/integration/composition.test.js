@@ -694,6 +694,71 @@ describe('composition tracking', () => {
       expect(await nullKeyCompositionEntries({ transactionID: statusChange.transactionID })).toEqual([]);
     });
 
+    // Sends the [method, url, body] requests as one $batch changeset, i.e. in one transaction
+    const changeset = async (...requests) => {
+      const part = ([method, url, body], i) =>
+        `--changeset\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: ${i + 1}\r\n\r\n${method} ${url} HTTP/1.1\r\nContent-Type: application/json\r\n\r\n${JSON.stringify(body)}\r\n`;
+      const body = `--batch\r\nContent-Type: multipart/mixed; boundary=changeset\r\n\r\n` + requests.map(part).join('') + `--changeset--\r\n--batch--\r\n`;
+      const response = await POST(`/odata/v4/admin/$batch`, body, { headers: { 'Content-Type': 'multipart/mixed; boundary=batch' } });
+      expect(response.data).not.toMatch(/HTTP\/1\.1 [45]\d\d/);
+    };
+
+    it('does not link a composition of one child without parent to another parent changed in the same transaction', async () => {
+      const orderID = cds.utils.uuid();
+      const headerID = cds.utils.uuid();
+      const orphanHeaderID = cds.utils.uuid();
+
+      // An Order with its header, plus an OrderHeader no Order references
+      await changeset(['POST', 'Order', { ID: orderID, title: 'Order with header', header: { ID: headerID, status: 'Ordered' } }], ['POST', 'OrderHeader', { ID: orphanHeaderID, status: 'Orphan' }]);
+
+      const headerCompositionEntry = await SELECT.one.from('sap.changelog.Changes').where({ entity: 'sap.capire.bookshop.Order', entityKey: orderID, attribute: 'header', valueDataType: 'cds.Composition' });
+      expect(headerCompositionEntry).toBeDefined();
+
+      // Only the order's own header is linked to its composition entry
+      const linkedToHeaderEntry = await SELECT.from('sap.changelog.Changes').columns('entityKey', 'attribute', 'valueChangedTo').where({ parent_ID: headerCompositionEntry.ID });
+      expect(linkedToHeaderEntry).toEqual([{ entityKey: headerID, attribute: 'status', valueChangedTo: 'Ordered' }]);
+
+      const orphanStatusChange = await SELECT.one.from('sap.changelog.Changes').where({ entity: 'sap.capire.bookshop.OrderHeader', entityKey: orphanHeaderID, attribute: 'status' });
+      expect(orphanStatusChange).toMatchObject({ valueChangedTo: 'Orphan', transactionID: headerCompositionEntry.transactionID, parent_ID: null });
+    });
+
+    describe('composition of one children removed by setting the composition to null', () => {
+      const createOrderWithHeader = async () => {
+        const order = { ID: cds.utils.uuid(), title: 'Order with header', header: { ID: cds.utils.uuid(), status: 'Ordered' } };
+        await POST(`/odata/v4/admin/Order`, order);
+        return order;
+      };
+
+      // The header's delete change must be linked to its own order's `header` composition entry
+      const expectDeleteLinkedToOwnOrder = async (order) => {
+        const headerDelete = await SELECT.one.from('sap.changelog.Changes').where({ entity: 'sap.capire.bookshop.OrderHeader', entityKey: order.header.ID, attribute: 'status', modification: 'delete' });
+        expect(headerDelete).toBeDefined();
+        const orderHeaderEntry = await SELECT.one
+          .from('sap.changelog.Changes')
+          .where({ entity: 'sap.capire.bookshop.Order', entityKey: order.ID, attribute: 'header', valueDataType: 'cds.Composition', transactionID: headerDelete.transactionID });
+        expect(orderHeaderEntry).toBeDefined();
+        expect(headerDelete.parent_ID).toEqual(orderHeaderEntry.ID);
+      };
+
+      it('links each child to its own parent when several parents lose their child in one transaction', async () => {
+        const order1 = await createOrderWithHeader();
+        const order2 = await createOrderWithHeader();
+
+        await changeset(['PATCH', `Order(ID=${order1.ID})`, { header: null }], ['PATCH', `Order(ID=${order2.ID})`, { header: null }]);
+
+        await expectDeleteLinkedToOwnOrder(order1);
+        await expectDeleteLinkedToOwnOrder(order2);
+      });
+
+      it('links the child to its parent when the child was changed earlier in the same transaction', async () => {
+        const order = await createOrderWithHeader();
+
+        await changeset(['PATCH', `OrderHeader(ID=${order.header.ID})`, { status: 'Changed' }], ['PATCH', `Order(ID=${order.ID})`, { header: null }]);
+
+        await expectDeleteLinkedToOwnOrder(order);
+      });
+    });
+
     it('does not write composition of one parent entries with a NULL entityKey while loading seed data', async () => {
       // The OrderHeader seed rows may be inserted before the Order rows referencing them
       const entries = await nullKeyCompositionEntries({ entity: 'sap.capire.bookshop.Order', attribute: 'header' }).columns('entity', 'attribute', 'objectID');
