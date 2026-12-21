@@ -428,6 +428,99 @@ describe('CDS Features', () => {
       expect(change.valueChangedFrom).toEqual(null);
       expect(change.valueChangedTo).toEqual('9.9900');
     });
+
+    describe('decimals rendered as display text', () => {
+      // Plain decimal notation (no exponent); a trailing fractional zero part is tolerated
+      // so the assertion does not depend on how a dialect renders an integral decimal.
+      const plain = (n) => `${n}(\\.0+)?`;
+      const changesOf = (ID, attribute) => SELECT.from('sap.changelog.Changes').where({ entity: 'sap.change_tracking.DecimalLabelSource', entityKey: ID, attribute });
+      const insertTarget = async (data) => {
+        const { DecimalLabelTarget } = cds.entities('sap.change_tracking');
+        const ID = cds.utils.uuid();
+        await INSERT.into(DecimalLabelTarget).entries({ ID, ...data });
+        return ID;
+      };
+
+      it('objectID uses plain notation for a local and an associated decimal without scale', async () => {
+        const { DecimalLabelSource } = cds.entities('sap.change_tracking');
+        const target_ID = await insertTarget({ amount: 2000 });
+        const ID = cds.utils.uuid();
+        await INSERT.into(DecimalLabelSource).entries({ ID, amount: 1000, title: 'decimal objectID', target_ID });
+
+        const [change] = await changesOf(ID, 'title');
+        expect(change.objectID).toMatch(new RegExp(`^${plain(1000)}, ${plain(2000)}$`));
+      });
+
+      it('composition parent objectID uses plain notation for decimals without scale', async () => {
+        const { DecimalLabelSource } = cds.entities('sap.change_tracking');
+        const target_ID = await insertTarget({ amount: 2000 });
+        const ID = cds.utils.uuid();
+        await INSERT.into(DecimalLabelSource).entries({ ID, amount: 1000, target_ID, items: [{ note: 'child' }] });
+
+        const [change] = await changesOf(ID, 'items');
+        expect(change.valueDataType).toEqual('cds.Composition');
+        expect(change.objectID).toMatch(new RegExp(`^${plain(1000)}, ${plain(2000)}$`));
+      });
+
+      it('grandparent composition entry shows the decimal objectID of the child in plain notation', async () => {
+        const { DecimalLabelSource, DecimalLabelSubItem } = cds.entities('sap.change_tracking');
+        const ID = cds.utils.uuid();
+        const itemID = cds.utils.uuid();
+        await INSERT.into(DecimalLabelSource).entries({ ID, items: [{ ID: itemID, amount: 1000 }] });
+        // SQLite identifies a transaction by its timestamp (ms): without a pause both inserts can count as one
+        // transaction, and the sub-item would reuse the entry written for the item (which has the source's objectID)
+        await new Promise((resolve) => setTimeout(resolve, 2));
+        const subItemID = cds.utils.uuid();
+        await INSERT.into(DecimalLabelSubItem).entries({ ID: subItemID, parent_ID: itemID, note: 'grandchild' });
+
+        // follow the chain from the sub-item change up to the DecimalLabelSource.items entry
+        const parentOf = async (change) => SELECT.one.from('sap.changelog.Changes').where({ ID: change.parent_ID });
+        const note = await SELECT.one.from('sap.changelog.Changes').where({ entityKey: subItemID, attribute: 'note' });
+        const grandparent = await parentOf(await parentOf(note));
+        expect(grandparent).toMatchObject({ entity: 'sap.change_tracking.DecimalLabelSource', entityKey: ID, attribute: 'items' });
+        expect(grandparent.objectID).toMatch(new RegExp(`^${plain(1000)}$`));
+      });
+
+      it('composition-of-one entry shows the decimal objectID of the child in plain notation', async () => {
+        const { DecimalLabelOwner, DecimalLabelDetail } = cds.entities('sap.change_tracking');
+        const detail_ID = cds.utils.uuid();
+        await INSERT.into(DecimalLabelDetail).entries({ ID: detail_ID, amount: 1000 });
+        const ID = cds.utils.uuid();
+        await INSERT.into(DecimalLabelOwner).entries({ ID, detail_ID });
+
+        const [change] = await SELECT.from('sap.changelog.Changes').where({ entity: 'sap.change_tracking.DecimalLabelOwner', entityKey: ID, attribute: 'detail' });
+        expect(change.objectID).toMatch(new RegExp(`^${plain(1000)}$`));
+      });
+
+      it('association labels use plain notation for decimals without scale', async () => {
+        const { DecimalLabelSource } = cds.entities('sap.change_tracking');
+        const target_ID = await insertTarget({ amount: 2000 });
+        const ID = cds.utils.uuid();
+        await INSERT.into(DecimalLabelSource).entries({ ID, amount: 1000, target_ID, mixedTarget_ID: target_ID });
+
+        const [target] = await changesOf(ID, 'target');
+        expect(target.valueChangedToLabel).toMatch(new RegExp(`^${plain(2000)}$`));
+
+        // label mixing a decimal of the association target with a local decimal
+        const [mixed] = await changesOf(ID, 'mixedTarget');
+        expect(mixed.valueChangedToLabel).toMatch(new RegExp(`^${plain(2000)}, ${plain(1000)}$`));
+      });
+
+      it('association labels keep the scale of fixed-scale decimals and leading zeros', async () => {
+        const { DecimalLabelSource } = cds.entities('sap.change_tracking');
+        const from_ID = await insertTarget({ scaledAmount: 1.5, amount: 2000 });
+        const to_ID = await insertTarget({ scaledAmount: 0.5, amount: 0.5 });
+        const ID = cds.utils.uuid();
+        await INSERT.into(DecimalLabelSource).entries({ ID, scaledTarget_ID: from_ID });
+        await UPDATE.entity(DecimalLabelSource).where({ ID }).set({ scaledTarget_ID: to_ID });
+
+        const [change] = await changesOf(ID, 'scaledTarget').where({ modification: 'update' });
+        // SQLite stores decimals as REAL and therefore drops the padding of a fixed scale
+        const scaled = (n) => (cds.env.requires?.db?.kind === 'sqlite' ? n : `${n}00`);
+        expect(change.valueChangedFromLabel).toMatch(new RegExp(`^${scaled('1\\.5')}, ${plain(2000)}$`));
+        expect(change.valueChangedToLabel).toEqual(`${scaled('0.5')}, 0.5`);
+      });
+    });
   });
 
   it('default values are tracked', async () => {

@@ -219,3 +219,49 @@ entity ProjectionScoped : cuid {
   publicField : String @changelog;
   secret      : String @changelog;
 }
+
+// Decimal values rendered as display text (objectID and association labels).
+// `amount` has no precision (DECFLOAT on H2), `scaledAmount` a fixed scale.
+entity DecimalLabelTarget : cuid {
+  amount       : Decimal;
+  scaledAmount : Decimal(10, 3);
+}
+
+@changelog: [amount, target.amount]
+entity DecimalLabelSource : cuid {
+  amount       : Decimal;
+  title        : String @changelog;
+  target       : Association to DecimalLabelTarget @changelog: [target.amount];
+  mixedTarget  : Association to DecimalLabelTarget @changelog: [mixedTarget.amount, amount];
+  scaledTarget : Association to DecimalLabelTarget @changelog: [scaledTarget.scaledAmount, scaledTarget.amount];
+  @changelog
+  items        : Composition of many DecimalLabelItem
+                   on items.parent = $self;
+}
+
+@changelog: [amount]
+entity DecimalLabelItem : cuid {
+  parent   : Association to one DecimalLabelSource;
+  amount   : Decimal;
+  note     : String @changelog;
+  @changelog
+  subItems : Composition of many DecimalLabelSubItem
+               on subItems.parent = $self;
+}
+
+entity DecimalLabelSubItem : cuid {
+  parent : Association to one DecimalLabelItem;
+  note   : String @changelog;
+}
+
+// objectID is the amount of the composition-of-one child
+@changelog: [detail.amount]
+entity DecimalLabelOwner : cuid {
+  @changelog
+  detail : Composition of one DecimalLabelDetail;
+}
+
+@changelog: [amount]
+entity DecimalLabelDetail : cuid {
+  amount : Decimal;
+}

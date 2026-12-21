@@ -56,6 +56,13 @@ service VariantTesting {
   @restrict: [{ grant: '*', to: 'support' }]
   entity ProjectionScopedNarrow as projection on my.ProjectionScoped excluding { secret };
 
+  entity DecimalLabelTarget  as projection on my.DecimalLabelTarget;
+  entity DecimalLabelSource  as projection on my.DecimalLabelSource;
+  entity DecimalLabelItem    as projection on my.DecimalLabelItem;
+  entity DecimalLabelSubItem as projection on my.DecimalLabelSubItem;
+  entity DecimalLabelOwner   as projection on my.DecimalLabelOwner;
+  entity DecimalLabelDetail  as projection on my.DecimalLabelDetail;
+
   // Test for DB-level view shadowing the composition parent mapping
   entity VersionWithAssignments as projection on my.VersionWithAssignments;
   entity VersionAssignment       as projection on my.VersionAssignment;
