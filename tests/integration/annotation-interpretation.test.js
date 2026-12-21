@@ -691,6 +691,44 @@ describe('@changelog annotation interpretation', () => {
         valueChangedToLabel: 'Test Location, Test City, TC'
       });
     });
+
+    it('resolves labels that combine localized and non-localized fields of the association target', async () => {
+      const variantSrv = await cds.connect.to('VariantTesting');
+      const { ChangeView } = variantSrv.entities;
+
+      // Dedicated code list entry with a German text, so the localized part of the label is distinguishable
+      await UPSERT.into('sap.capire.common.codelists.LifecycleStatusCodes').entries({ code: 'ML', name: 'Mixed', criticality: 7 });
+      await UPSERT.into('sap.capire.common.codelists.LifecycleStatusCodes.texts').entries({ locale: 'de', code: 'ML', name: 'Gemischt' });
+
+      const {
+        data: { ID }
+      } = await POST(`/odata/v4/variant-testing/MixedLocalizedLabels`, { title: 'Mixed label', status_code: 'IP' });
+
+      await PATCH(`/odata/v4/variant-testing/MixedLocalizedLabels(ID=${ID})`, { status_code: 'AC' });
+      await PATCH(`/odata/v4/variant-testing/MixedLocalizedLabels(ID=${ID})?sap-locale=de`, { status_code: 'ML' });
+
+      const changes = await SELECT.from(ChangeView)
+        .where({ entity: 'sap.change_tracking.MixedLocalizedLabels', entityKey: ID, attribute: 'status' })
+        .columns('modification', 'valueChangedFrom', 'valueChangedTo', 'valueChangedFromLabel', 'valueChangedToLabel');
+
+      expect(changes.length).toEqual(3);
+      expect(changes.find((c) => c.modification === 'create')).toMatchObject({
+        valueChangedTo: 'IP',
+        valueChangedFromLabel: null,
+        valueChangedToLabel: 'In Preparation, 2'
+      });
+      expect(changes.find((c) => c.valueChangedTo === 'AC')).toMatchObject({
+        modification: 'update',
+        valueChangedFromLabel: 'In Preparation, 2',
+        valueChangedToLabel: 'Open, 3'
+      });
+      // The localized field is taken from the texts entity, the non-localized one from the code list itself
+      expect(changes.find((c) => c.valueChangedTo === 'ML')).toMatchObject({
+        modification: 'update',
+        valueChangedFromLabel: 'Open, 3',
+        valueChangedToLabel: 'Gemischt, 7'
+      });
+    });
   });
 
   describe('Hiding section in draft also works for readonly entities.', () => {

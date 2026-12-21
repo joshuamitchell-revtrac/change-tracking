@@ -1,6 +1,7 @@
 using from './change-logs';
 using from './joins-and-unions';
 using {cuid} from '@sap/cds/common';
+using {sap.capire.common.codelists.LifecycleStatusCodes} from './common/codeLists';
 
 
 namespace sap.change_tracking;
@@ -218,4 +219,14 @@ entity SkipLeaf : cuid {
 entity ProjectionScoped : cuid {
   publicField : String @changelog;
   secret      : String @changelog;
+}
+
+// Association label that combines a localized (`name`) and a non-localized (`criticality`)
+// field of the target. Only `name` exists on LifecycleStatusCodes.texts.
+entity MixedLocalizedLabels : cuid {
+  title  : String;
+  status : Association to one LifecycleStatusCodes @changelog: [
+    status.name,
+    status.criticality
+  ];
 }

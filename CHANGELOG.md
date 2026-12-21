@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/).
 
 ### Fixed
 - `cds build` no longer crashes with `Cannot read properties of undefined (reading 'projection')` for service projections on entities with parameters
+- Trigger generation no longer fails with `"<field>" not found in the elements of "<Target>.texts"` when a `@changelog` label on an association combines localized and non-localized fields of the target, e.g. `book @changelog: [book.title, book.isbn]`
 
 ## Version 2.2.3 - 2026-10-09
 

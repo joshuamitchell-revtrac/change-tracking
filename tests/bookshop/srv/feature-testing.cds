@@ -58,6 +58,9 @@ service VariantTesting {
 
   // Test for DB-level view shadowing the composition parent mapping
   entity VersionWithAssignments as projection on my.VersionWithAssignments;
+
+  // Association label mixing localized and non-localized target fields
+  entity MixedLocalizedLabels as projection on my.MixedLocalizedLabels;
   entity VersionAssignment       as projection on my.VersionAssignment;
 
   entity ServiceLevelTimezoneRenamed as projection on my.DifferentFieldTypes {
