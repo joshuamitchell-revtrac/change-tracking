@@ -226,9 +226,19 @@ entity ProjectionScoped : cuid {
 entity LabelCollisionA : cuid {
   name  : String @title: '{i18n>labelCollisionA.name}' @changelog;
   title : String @title: 'Collision A Title'           @changelog;
+  @title: 'Collision A Items' @changelog
+  items : Composition of many {
+    key ID    : UUID;
+        value : String @changelog;
+  };
 }
 
 entity LabelCollisionB : cuid {
   name  : String @title: '{i18n>labelCollisionB.name}' @changelog;
   title : String @title: 'Collision B Title'           @changelog;
+  @title: 'Collision B Items' @changelog
+  items : Composition of many {
+    key ID    : UUID;
+        value : String @changelog;
+  };
 }

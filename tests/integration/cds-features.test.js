@@ -565,25 +565,57 @@ describe('CDS Features', () => {
       });
     });
 
+    // Attribute labels of the create entries of a LabelCollisionA/B record, by attribute
+    const labelsOf = async (entitySet, ID, locale) => {
+      const {
+        data: { value: changes }
+      } = await GET(`/odata/v4/variant-testing/${entitySet}(ID=${ID})/changes`, {
+        headers: { 'Accept-Language': locale }
+      });
+      return Object.fromEntries(changes.filter((c) => c.modification === 'create').map((c) => [c.attribute, c.attributeLabel]));
+    };
+
     it('resolves attribute labels per entity when same-named elements have different labels', async () => {
       const IDA = cds.utils.uuid();
       const IDB = cds.utils.uuid();
       await POST(`/odata/v4/variant-testing/LabelCollisionA`, { ID: IDA, name: 'a', title: 'a' });
       await POST(`/odata/v4/variant-testing/LabelCollisionB`, { ID: IDB, name: 'b', title: 'b' });
 
-      const labelsOf = async (entitySet, ID, locale) => {
-        const {
-          data: { value: changes }
-        } = await GET(`/odata/v4/variant-testing/${entitySet}(ID=${ID})/changes`, {
-          headers: { 'Accept-Language': locale }
-        });
-        return Object.fromEntries(changes.filter((c) => c.modification === 'create').map((c) => [c.attribute, c.attributeLabel]));
-      };
-
       expect(await labelsOf('LabelCollisionA', IDA, 'en')).toEqual({ name: 'Name A', title: 'Collision A Title' });
       expect(await labelsOf('LabelCollisionB', IDB, 'en')).toEqual({ name: 'Name B', title: 'Collision B Title' });
       expect(await labelsOf('LabelCollisionA', IDA, 'de')).toEqual({ name: 'Bezeichnung A', title: 'Collision A Title' });
       expect(await labelsOf('LabelCollisionB', IDB, 'de')).toEqual({ name: 'Bezeichnung B', title: 'Collision B Title' });
+    });
+
+    it('falls back to the English label of the own entity for locales without label rows', async () => {
+      const IDA = cds.utils.uuid();
+      const IDB = cds.utils.uuid();
+      await POST(`/odata/v4/variant-testing/LabelCollisionA`, { ID: IDA, name: 'a' });
+      await POST(`/odata/v4/variant-testing/LabelCollisionB`, { ID: IDB, name: 'b' });
+
+      // en_GB is kept as locale, but sap.changelog.i18nKeys has no rows for it
+      expect(await labelsOf('LabelCollisionA', IDA, 'en-GB')).toEqual({ name: 'Name A' });
+      expect(await labelsOf('LabelCollisionB', IDB, 'en-GB')).toEqual({ name: 'Name B' });
+    });
+
+    it('resolves composition labels per entity when same-named compositions have different labels', async () => {
+      const IDA = cds.utils.uuid();
+      const IDB = cds.utils.uuid();
+      await POST(`/odata/v4/variant-testing/LabelCollisionA`, { ID: IDA, items: [{ value: 'a' }] });
+      await POST(`/odata/v4/variant-testing/LabelCollisionB`, { ID: IDB, items: [{ value: 'b' }] });
+
+      // Labels of the composition entries, whose attribute is the composition element `items`
+      const compositionLabelsOf = async (entitySet, ID) => {
+        const {
+          data: { value: changes }
+        } = await GET(`/odata/v4/variant-testing/${entitySet}(ID=${ID})/changes`, {
+          headers: { 'Accept-Language': 'en' }
+        });
+        return changes.filter((c) => c.valueDataType === 'cds.Composition').map((c) => `${c.attribute}: ${c.attributeLabel}`);
+      };
+
+      expect(await compositionLabelsOf('LabelCollisionA', IDA)).toEqual(['items: Collision A Items']);
+      expect(await compositionLabelsOf('LabelCollisionB', IDB)).toEqual(['items: Collision B Items']);
     });
   });
 
