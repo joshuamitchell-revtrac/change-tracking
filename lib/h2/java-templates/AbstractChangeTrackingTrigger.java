@@ -1,5 +1,6 @@
 package __PACKAGE__;
 
+import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -82,5 +83,14 @@ public abstract class AbstractChangeTrackingTrigger extends TriggerAdapter {
             }
         }
         return 0;
+    }
+
+    /**
+     * Renders a decimal without exponent. H2 normalizes DECFLOAT values
+     * (precision-less cds.Decimal), so ResultSet.getString would return
+     * e.g. '1E+3' instead of '1000'.
+     */
+    protected static String plainDecimal(BigDecimal value) {
+        return value == null ? null : value.toPlainString();
     }
 }

@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/).
 
 ### Fixed
 - `cds build` no longer crashes with `Cannot read properties of undefined (reading 'projection')` for service projections on entities with parameters
+- On H2, values of `Decimal` elements without precision/scale are logged in plain notation (`1000`) instead of scientific notation (`1E+3`)
 
 ## Version 2.2.3 - 2026-10-09
 
