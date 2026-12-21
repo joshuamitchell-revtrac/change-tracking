@@ -715,18 +715,19 @@ describe('@changelog annotation interpretation', () => {
       expect(changes.find((c) => c.modification === 'create')).toMatchObject({
         valueChangedTo: 'IP',
         valueChangedFromLabel: null,
-        valueChangedToLabel: 'In Preparation, 2'
+        valueChangedToLabel: '2, In Preparation, IP'
       });
       expect(changes.find((c) => c.valueChangedTo === 'AC')).toMatchObject({
         modification: 'update',
-        valueChangedFromLabel: 'In Preparation, 2',
-        valueChangedToLabel: 'Open, 3'
+        valueChangedFromLabel: '2, In Preparation, IP',
+        valueChangedToLabel: '3, Open, AC'
       });
-      // The localized field is taken from the texts entity, the non-localized one from the code list itself
+      // Localized fields are taken from the texts entity (AC has no German text, so its label falls back
+      // to the code list), the non-localized one from the code list itself
       expect(changes.find((c) => c.valueChangedTo === 'ML')).toMatchObject({
         modification: 'update',
-        valueChangedFromLabel: 'Open, 3',
-        valueChangedToLabel: 'Gemischt, 7'
+        valueChangedFromLabel: '3, Open, AC',
+        valueChangedToLabel: '7, Gemischt, ML'
       });
     });
   });

@@ -221,12 +221,13 @@ entity ProjectionScoped : cuid {
   secret      : String @changelog;
 }
 
-// Association label that combines a localized (`name`) and a non-localized (`criticality`)
-// field of the target. Only `name` exists on LifecycleStatusCodes.texts.
+// Association label that combines non-localized (`criticality`) and localized (`name`, `code`)
+// fields of the target. Only `name` and `code` exist on LifecycleStatusCodes.texts.
 entity MixedLocalizedLabels : cuid {
   title  : String;
   status : Association to one LifecycleStatusCodes @changelog: [
+    status.criticality,
     status.name,
-    status.criticality
+    status.code
   ];
 }
