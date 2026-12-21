@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/).
 
 ### Fixed
 - `cds build` no longer crashes with `Cannot read properties of undefined (reading 'projection')` for service projections on entities with parameters
+- HANA triggers, indexes and the restore backlinks procedure generated with `cds.sql.names: quoted` now use valid trigger names and the quoted table and column names created by the compiler (the mode is only supported for HANA)
 
 ## Version 2.2.3 - 2026-10-09
 
