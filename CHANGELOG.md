@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/).
 
 ### Fixed
 - `cds build` no longer crashes with `Cannot read properties of undefined (reading 'projection')` for service projections on entities with parameters
+- Labels containing `;`, double quotes or line breaks are now escaped in the H2 label CSV (`sap.changelog-i18nKeys.csv`), so they are no longer truncated in `attributeLabel`
 
 ## Version 2.2.3 - 2026-10-09
 
