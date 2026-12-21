@@ -9,6 +9,7 @@ service AdminService {
   entity Report                       as projection on my.Report;
   entity Order                        as projection on my.Order;
   entity Order.Items                  as projection on my.Order.Items;
+  entity OrderHeader                  as projection on my.OrderHeader;
   entity OrderItem                    as projection on my.OrderItem;
   entity OrderType                    as projection on my.OrderType;
 

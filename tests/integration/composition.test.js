@@ -601,4 +601,72 @@ describe('composition tracking', () => {
       parent_ID: compositionEntry.ID
     });
   });
+
+  describe('children without a resolvable composition parent', () => {
+    const dbKind = cds.env.requires?.db?.kind;
+    const isJava = cds.env.env === 'java';
+    const nullKeyCompositionEntries = (where) => SELECT.from('sap.changelog.Changes').where({ valueDataType: 'cds.Composition', entityKey: null, ...where });
+
+    // The "no NULL entityKey" assertions for composition of many only run on H2, where the behaviour is verified.
+    // Known gap elsewhere: the SQLite trigger still writes (unlinked) composition entries with a NULL entityKey for a
+    // composition-of-many child without parent, the Postgres trigger additionally links the child's changes to them,
+    // and HANA is expected to write one for a deep insert that creates a child before its parent row exists.
+    it.skipIf(dbKind === 'postgres')('does not write composition parent entries with a NULL entityKey for a composition of many child without parent', async () => {
+      const rootID = cds.utils.uuid();
+      const lvl1ID = cds.utils.uuid();
+      const lvl2ID = cds.utils.uuid();
+
+      // RootSample is a composition child of GrandRootSample, but is created without a grandParent
+      await POST(`/odata/v4/variant-testing/RootSample`, {
+        ID: rootID,
+        title: 'Orphan root',
+        children: [{ ID: lvl1ID, title: 'Orphan level1', children: [{ ID: lvl2ID, title: 'Orphan level2' }] }]
+      });
+
+      const rootTitleChange = await SELECT.one.from('sap.changelog.Changes').where({ entity: 'sap.change_tracking.RootSample', entityKey: rootID, attribute: 'title' });
+      expect(rootTitleChange).toMatchObject({ modification: 'create', valueChangedTo: 'Orphan root', parent_ID: null });
+      if (isJava) {
+        expect(await nullKeyCompositionEntries({ transactionID: rootTitleChange.transactionID })).toEqual([]);
+      }
+
+      // A change on the orphan root itself must neither create nor link to a GrandRootSample entry
+      await PATCH(`/odata/v4/variant-testing/RootSample(ID='${rootID}')`, { title: 'Orphan root updated' });
+
+      const rootTitleUpdate = await SELECT.one.from('sap.changelog.Changes').where({ entity: 'sap.change_tracking.RootSample', entityKey: rootID, attribute: 'title', modification: 'update' });
+      expect(rootTitleUpdate).toMatchObject({ valueChangedFrom: 'Orphan root', valueChangedTo: 'Orphan root updated', parent_ID: null });
+      if (isJava) {
+        expect(await nullKeyCompositionEntries({ transactionID: rootTitleUpdate.transactionID })).toEqual([]);
+      }
+
+      // A change deeper in the hierarchy is still linked up to the topmost resolvable parent (RootSample.children), which has no parent itself
+      await PATCH(`/odata/v4/variant-testing/Level2Sample(ID='${lvl2ID}')`, { title: 'Orphan level2 updated' });
+
+      const lvl2TitleUpdate = await SELECT.one.from('sap.changelog.Changes').where({ entity: 'sap.change_tracking.Level2Sample', entityKey: lvl2ID, attribute: 'title', modification: 'update' });
+      expect(lvl2TitleUpdate).toBeDefined();
+      const rootCompositionChange = await SELECT.one
+        .from('sap.changelog.Changes')
+        .where({ entity: 'sap.change_tracking.RootSample', entityKey: rootID, attribute: 'children', valueDataType: 'cds.Composition', transactionID: lvl2TitleUpdate.transactionID });
+      expect(rootCompositionChange).toMatchObject({ parent_ID: null });
+      if (isJava) {
+        expect(await nullKeyCompositionEntries({ transactionID: lvl2TitleUpdate.transactionID })).toEqual([]);
+      }
+    });
+
+    it('does not write composition parent entries with a NULL entityKey for a composition of one child without parent', async () => {
+      const headerID = cds.utils.uuid();
+
+      // OrderHeader is the target of Order.header (composition of one), but no Order references it
+      await POST(`/odata/v4/admin/OrderHeader`, { ID: headerID, status: 'Orphan' });
+
+      const statusChange = await SELECT.one.from('sap.changelog.Changes').where({ entity: 'sap.capire.bookshop.OrderHeader', entityKey: headerID, attribute: 'status' });
+      expect(statusChange).toMatchObject({ modification: 'create', valueChangedTo: 'Orphan', parent_ID: null });
+      expect(await nullKeyCompositionEntries({ transactionID: statusChange.transactionID })).toEqual([]);
+    });
+
+    it('does not write composition of one parent entries with a NULL entityKey while loading seed data', async () => {
+      // The OrderHeader seed rows may be inserted before the Order rows referencing them
+      const entries = await nullKeyCompositionEntries({ entity: 'sap.capire.bookshop.Order', attribute: 'header' }).columns('entity', 'attribute', 'objectID');
+      expect(entries).toEqual([]);
+    });
+  });
 });
