@@ -742,6 +742,66 @@ describe('CDS Features', () => {
     });
   });
 
+  describe('LargeString change detection', () => {
+    const largeTextUpdates = async (ChangeView, recordID) =>
+      SELECT.from(ChangeView).where({
+        entity: 'sap.change_tracking.DifferentFieldTypes',
+        entityKey: recordID,
+        attribute: 'largeText',
+        modification: 'update'
+      });
+
+    it('does not log an unchanged LargeString when another field is updated', async () => {
+      const { ChangeView } = (await cds.connect.to('VariantTesting')).entities;
+      const recordID = cds.utils.uuid();
+
+      await POST(`/odata/v4/variant-testing/DifferentFieldTypes`, { ID: recordID, title: 't1', largeText: 'big text' });
+      await PATCH(`/odata/v4/variant-testing/DifferentFieldTypes(ID=${recordID})`, { title: 't2' });
+
+      const titleChanges = await SELECT.from(ChangeView).where({ entityKey: recordID, attribute: 'title', modification: 'update' });
+      expect(titleChanges.length).toEqual(1);
+      expect(titleChanges[0].valueChangedFrom).toEqual('t1');
+      expect(titleChanges[0].valueChangedTo).toEqual('t2');
+
+      expect(await largeTextUpdates(ChangeView, recordID)).toEqual([]);
+    });
+
+    it('does not log a LargeString that is set to its current value', async () => {
+      const { ChangeView } = (await cds.connect.to('VariantTesting')).entities;
+      const recordID = cds.utils.uuid();
+      const longText = 'L'.repeat(6000);
+
+      await POST(`/odata/v4/variant-testing/DifferentFieldTypes`, { ID: recordID, title: 't1', largeText: longText });
+      await PATCH(`/odata/v4/variant-testing/DifferentFieldTypes(ID=${recordID})`, { title: 't1', largeText: longText });
+      await PATCH(`/odata/v4/variant-testing/DifferentFieldTypes(ID=${recordID})`, { title: 't2' });
+
+      expect(await largeTextUpdates(ChangeView, recordID)).toEqual([]);
+    });
+
+    it('logs real LargeString changes including changes from and to null', async () => {
+      const { ChangeView } = (await cds.connect.to('VariantTesting')).entities;
+      const recordID = cds.utils.uuid();
+
+      await POST(`/odata/v4/variant-testing/DifferentFieldTypes`, { ID: recordID, title: 't1' });
+
+      await PATCH(`/odata/v4/variant-testing/DifferentFieldTypes(ID=${recordID})`, { largeText: 'first' });
+      let changes = await largeTextUpdates(ChangeView, recordID);
+      expect(changes.length).toEqual(1);
+      expect(changes[0].valueChangedFrom).toEqual(null);
+      expect(changes[0].valueChangedTo).toEqual('first');
+
+      await PATCH(`/odata/v4/variant-testing/DifferentFieldTypes(ID=${recordID})`, { largeText: 'second' });
+      changes = await largeTextUpdates(ChangeView, recordID);
+      expect(changes.length).toEqual(2);
+      expect(changes.some((c) => c.valueChangedFrom === 'first' && c.valueChangedTo === 'second')).toEqual(true);
+
+      await PATCH(`/odata/v4/variant-testing/DifferentFieldTypes(ID=${recordID})`, { largeText: null });
+      changes = await largeTextUpdates(ChangeView, recordID);
+      expect(changes.length).toEqual(3);
+      expect(changes.some((c) => c.valueChangedFrom === 'second' && c.valueChangedTo === null)).toEqual(true);
+    });
+  });
+
   describe('Dynamic localization', () => {
     async function newIncident() {
       const res = await POST(`odata/v4/processor/Incidents`, {
