@@ -6,9 +6,11 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/).
 
 ## Version 2.2.4 - Upcoming
 
+### Changed
+- With `disableDeleteTracking` and without `preserveDeletes`, deleting a record now removes its change history, as documented for deleted records, so that a new record with the same key does not inherit it. Until now the history was kept: to keep it, set `preserveDeletes: true`. On Postgres, as with delete tracking enabled, the history of an entity without change-tracked elements of its own (e.g. a composition target tracked only for its children) is not removed
+
 ### Fixed
 - `cds build` no longer crashes with `Cannot read properties of undefined (reading 'projection')` for service projections on entities with parameters
-- With `disableDeleteTracking` and without `preserveDeletes`, deleting a record now removes its change history on all databases, so that a new record with the same key does not inherit it
 
 ## Version 2.2.3 - 2026-10-09
 
