@@ -177,10 +177,12 @@ annotate Incidents with @changelog: [
 When **some** `@changelog` fields are null, the object ID shows `<empty>` for the missing values:
 
 ```cds
-annotate Orders with @changelog: [customer, region];
+annotate Orders with @changelog: [customer.name, region];
 ```
 
 If region is null, the objectID would display for example as `ACME Corp, <empty>`. When all `@changelog` fields are null, the object ID falls back to the entity's primary key.
+
+An association named on its own, such as `customer` in `@changelog: [customer, region]`, stands for its foreign key values, so the object ID would show the customer's ID instead of its name.
 
 ### Human-readable Values
 
