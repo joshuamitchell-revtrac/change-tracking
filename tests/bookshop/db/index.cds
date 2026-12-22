@@ -227,3 +227,11 @@ entity NestedProjectionBase : cuid {
   note   : String @changelog;
   secret : String @changelog;
 }
+
+// Change-tracked as a whole through its entity-level @changelog, with one tracked field.
+// VariantTesting.EntityLevelTrackedNoFields exposes none of its tracked fields.
+@changelog: [name]
+entity EntityLevelTracked : cuid {
+  name   : String;
+  secret : String @changelog;
+}

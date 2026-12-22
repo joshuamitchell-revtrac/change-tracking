@@ -585,6 +585,39 @@ describe('CDS Features', () => {
       const changes = await readChanges(`/odata/v4/variant-testing/NestedProjectionNarrow(ID=${ID})`);
       expect(changes).toEqual(['note', 'title'].flatMap((attribute) => [expectedRow(ID, attribute, 'create'), expectedRow(ID, attribute, 'update')]));
     });
+
+    // Columns of `select from X as alias { alias.title as heading }` are paths that start with the alias
+    it('scopes the changes of a projection with a table alias to the exposed fields', async () => {
+      const ID = await createAndUpdate();
+
+      const changes = await readChanges(`/odata/v4/variant-testing/NestedProjectionAliased(ID=${ID})`);
+      expect(changes).toEqual(['note', 'title'].flatMap((attribute) => [expectedRow(ID, attribute, 'create'), expectedRow(ID, attribute, 'update')]));
+    });
+
+    it('scopes the changes of a nested projection with a table alias to the exposed fields', async () => {
+      const ID = await createAndUpdate();
+
+      const changes = await readChanges(`/odata/v4/variant-testing/NestedProjectionTopAliased(ID=${ID})`);
+      expect(changes).toEqual(['title'].flatMap((attribute) => [expectedRow(ID, attribute, 'create'), expectedRow(ID, attribute, 'update')]));
+    });
+
+    // EntityLevelTrackedNoFields is change-tracked through the entity-level @changelog of its base only
+    it('returns no changes for a projection that exposes none of the tracked fields', async () => {
+      const ID = cds.utils.uuid();
+      await INSERT.into('sap.change_tracking.EntityLevelTracked').entries({ ID, name: 'name-v1', secret: 'secret-v1' });
+      await UPDATE.entity('sap.change_tracking.EntityLevelTracked').where({ ID }).set({ secret: 'secret-v2' });
+      // the history exists, it is just not exposed
+      const logged = await SELECT.from('sap.changelog.Changes').columns('attribute', 'modification').where({ entity: 'sap.change_tracking.EntityLevelTracked', entityKey: ID });
+      expect(logged).toEqual(
+        expect.arrayContaining([
+          { attribute: 'secret', modification: 'create' },
+          { attribute: 'secret', modification: 'update' }
+        ])
+      );
+
+      const changes = await readChanges(`/odata/v4/variant-testing/EntityLevelTrackedNoFields(ID=${ID})`);
+      expect(changes).toEqual([]);
+    });
   });
 
   describe('localization', () => {
