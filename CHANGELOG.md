@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/).
 
 ### Fixed
 - `cds build` no longer crashes with `Cannot read properties of undefined (reading 'projection')` for service projections on entities with parameters
-- Multi-field `@changelog` labels of associations (e.g. `[author.name.firstName, author.name.lastName]`) leave out NULL parts instead of losing the whole label and showing the foreign key, on all databases
+- Multi-field `@changelog` labels of associations (e.g. `[author.name.firstName, author.name.lastName]`, also combined with local fields as in `[location, city.name]`) leave out NULL parts, local ones included, instead of losing the whole label and showing the foreign key, on all databases
 
 ## Version 2.2.3 - 2026-10-09
 
