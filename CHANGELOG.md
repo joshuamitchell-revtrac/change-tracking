@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/).
 
 ### Fixed
 - `cds build` no longer crashes with `Cannot read properties of undefined (reading 'projection')` for service projections on entities with parameters
+- CAP Java rejects direct reads of the generated service-level `ChangeView` instead of returning the change history of all entities, and Node.js authorizes reading `changes` via navigation against the entity navigated from
 
 ## Version 2.2.3 - 2026-10-09
 
