@@ -705,4 +705,55 @@ describe('composition tracking', () => {
       parent_ID: notesEntry.ID
     });
   });
+
+  it('links changes of a table to the composition reaching it through a projection that keeps its keys', async () => {
+    // ViewTargetHeads { renamed: Composition of many ViewTargetLinesRenamed; lines: Composition of many ViewTargetLinesView }
+    // Both target projections on ViewTargetLines, but ViewTargetLinesRenamed renames its key
+    const variantService = await cds.connect.to('VariantTesting');
+    const { ChangeView } = variantService.entities;
+
+    const headID = cds.utils.uuid();
+    const lineID = cds.utils.uuid();
+
+    await POST(`/odata/v4/variant-testing/ViewTargetHeads`, { ID: headID, name: 'head', lines: [{ ID: lineID, qty: 1 }] });
+
+    const changes = await SELECT.from(ChangeView).where`entityKey in ${[headID, lineID]}`;
+    const compositionEntries = changes.filter((c) => c.valueDataType === 'cds.Composition');
+    expect(compositionEntries).toMatchObject([{ entity: 'sap.change_tracking.ViewTargetHeads', entityKey: headID, attribute: 'lines', parent_ID: null }]);
+    expect(changes.filter((c) => c.entityKey === lineID)).toMatchObject([
+      {
+        entity: 'sap.change_tracking.ViewTargetLines',
+        attribute: 'qty',
+        modification: 'create',
+        valueChangedFrom: null,
+        valueChangedTo: '1',
+        parent_ID: compositionEntries[0].ID
+      }
+    ]);
+  });
+
+  it('links changes of a composition target that is a projection with a table of its own to the parent composition entry', async () => {
+    // ViewTargetLineCopies is a projection on ViewTargetLines annotated with @cds.persistence.table: its rows are stored in its own table
+    const variantService = await cds.connect.to('VariantTesting');
+    const { ChangeView } = variantService.entities;
+
+    const headID = cds.utils.uuid();
+    const copyID = cds.utils.uuid();
+
+    await POST(`/odata/v4/variant-testing/ViewTargetHeads`, { ID: headID, name: 'head', copies: [{ ID: copyID, qty: 3 }] });
+
+    const changes = await SELECT.from(ChangeView).where`entityKey in ${[headID, copyID]}`;
+    const copiesEntry = changes.find((c) => c.entityKey === headID && c.attribute === 'copies');
+    expect(copiesEntry).toMatchObject({ entity: 'sap.change_tracking.ViewTargetHeads', valueDataType: 'cds.Composition', parent_ID: null });
+    expect(changes.filter((c) => c.entityKey === copyID)).toMatchObject([
+      {
+        entity: 'sap.change_tracking.ViewTargetLineCopies',
+        attribute: 'qty',
+        modification: 'create',
+        valueChangedFrom: null,
+        valueChangedTo: '3',
+        parent_ID: copiesEntry.ID
+      }
+    ]);
+  });
 });

@@ -222,9 +222,11 @@ entity ProjectionScoped : cuid {
 
 // Compositions whose targets are projections on the tables that store the composed rows
 entity ViewTargetHeads : cuid {
-  name  : String @changelog;
-  lines : Composition of many ViewTargetLinesView on lines.head = $self;
-  info  : Composition of one ViewTargetInfoView;
+  name    : String @changelog;
+  renamed : Composition of many ViewTargetLinesRenamed on renamed.head = $self;
+  lines   : Composition of many ViewTargetLinesView on lines.head = $self;
+  info    : Composition of one ViewTargetInfoView;
+  copies  : Composition of many ViewTargetLineCopies on copies.head = $self;
 }
 
 entity ViewTargetLines : cuid {
@@ -239,6 +241,17 @@ entity ViewTargetNotes : cuid {
 }
 
 entity ViewTargetLinesView as projection on ViewTargetLines;
+
+// Renames the key, so its rows cannot be mapped to rows of ViewTargetLines
+entity ViewTargetLinesRenamed as projection on ViewTargetLines {
+  key ID as lineID,
+      head,
+      qty
+};
+
+// Stores its rows in a table of its own
+@cds.persistence.table
+entity ViewTargetLineCopies as projection on ViewTargetLines excluding { notes };
 
 entity ViewTargetInfos : cuid {
   text : String @changelog;
