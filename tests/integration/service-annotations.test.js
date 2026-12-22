@@ -4,6 +4,7 @@ const path = require('path');
 const bookshop = path.resolve(__dirname, './../bookshop');
 const { POST, PATCH, GET, defaults } = cds.test(bookshop);
 defaults.auth = { username: 'alice', password: '' };
+const isJava = cds.env.env === 'java';
 
 describe('Service-specific tracking with @changelog: false', () => {
   it('only tracks changes when @changelog is defined on the specific service entity', async () => {
@@ -159,5 +160,38 @@ describe('Service-specific tracking with @changelog: false', () => {
     const updateChanges = changes.filter((c) => c.modification === 'update');
     expect(createChanges.length).toEqual(3);
     expect(updateChanges.length).toEqual(0);
+  });
+
+  // The Java test app sets the skip variables in its own handler (ChangeTrackingSkipHandler)
+  describe.skipIf(isJava)('after a failed write that skips change tracking', () => {
+    const updates = async (entity, ID) => (await SELECT.from('sap.changelog.Changes').where({ entity, entityKey: ID, modification: 'update' })).map((c) => `${c.attribute}:${c.valueChangedFrom}->${c.valueChangedTo}`);
+
+    it('tracks the next write of the transaction when the entity was skipped', async () => {
+      const ID = cds.utils.uuid();
+      await INSERT.into('sap.change_tracking.DifferentFieldTypes').entries({ ID, title: 'first' });
+
+      await cds.tx(async () => {
+        const srv = await cds.connect.to('VariantTesting');
+        // Fails with a duplicate key; NotTrackedDifferentFieldTypes skips change tracking for the DB entity
+        await expect(srv.run(INSERT.into(srv.entities.NotTrackedDifferentFieldTypes).entries({ ID, title: 'duplicate' }))).rejects.toThrow();
+        await UPDATE('sap.change_tracking.DifferentFieldTypes', ID).with({ title: 'second' });
+      });
+
+      expect(await updates('sap.change_tracking.DifferentFieldTypes', ID)).toEqual(['title:first->second']);
+    });
+
+    it('tracks the next write of the transaction when the service was skipped', async () => {
+      const ID = cds.utils.uuid();
+      await INSERT.into('sap.capire.incidents.Incidents').entries({ ID, title: 'Incident', date: '2025-01-01' });
+
+      await cds.tx({ user: new cds.User.Privileged() }, async () => {
+        const srv = await cds.connect.to('IncidentsAdminService');
+        // Fails with a duplicate key; IncidentsAdminService skips change tracking for the whole transaction
+        await expect(srv.run(INSERT.into(srv.entities.Incidents).entries({ ID, title: 'duplicate' }))).rejects.toThrow();
+        await UPDATE('sap.capire.incidents.Incidents', ID).with({ date: '2025-01-02' });
+      });
+
+      expect(await updates('sap.capire.incidents.Incidents', ID)).toEqual(['date:2025-01-01->2025-01-02']);
+    });
   });
 });
