@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/).
 
 ### Fixed
 - `cds build` no longer crashes with `Cannot read properties of undefined (reading 'projection')` for service projections on entities with parameters
+- Entity-level `@changelog: false` on the target of a composition of a tracked entity is honoured; its annotated elements were still tracked and linked to the parent on all databases
 
 ## Version 2.2.3 - 2026-10-09
 
