@@ -240,3 +240,10 @@ entity DeleteObjectIDByExpression : cuid {
   customer : Association to DeleteObjectIDCustomer;
   note     : String @changelog;
 }
+
+// The foreign key of the association is aliased: its column is customer_cid
+@changelog: [customer.name, note]
+entity DeleteObjectIDByAliasedPath : cuid {
+  customer : Association to DeleteObjectIDCustomer { ID as cid };
+  note     : String @changelog;
+}

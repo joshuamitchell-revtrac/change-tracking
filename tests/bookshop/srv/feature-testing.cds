@@ -63,6 +63,7 @@ service VariantTesting {
   entity DeleteObjectIDCustomer     as projection on my.DeleteObjectIDCustomer;
   entity DeleteObjectIDByPath       as projection on my.DeleteObjectIDByPath;
   entity DeleteObjectIDByExpression as projection on my.DeleteObjectIDByExpression;
+  entity DeleteObjectIDByAliasedPath as projection on my.DeleteObjectIDByAliasedPath;
 
   entity ServiceLevelTimezoneRenamed as projection on my.DifferentFieldTypes {
     ID,

@@ -179,6 +179,17 @@ describe('change log generation', () => {
         // @changelog: (customer.name || ' / ' || note)
         expect(await objectIDs('DeleteObjectIDByExpression', ID)).toEqual({ delete: 'Ann / n1' });
       });
+
+      it('evaluates association paths from an aliased foreign key of the deleted row', async () => {
+        const customerID = cds.utils.uuid();
+        const ID = cds.utils.uuid();
+        await POST(`/odata/v4/variant-testing/DeleteObjectIDCustomer`, { ID: customerID, name: 'Ann' });
+        await POST(`/odata/v4/variant-testing/DeleteObjectIDByAliasedPath`, { ID, customer_cid: customerID, note: 'n1' });
+        await DELETE(`/odata/v4/variant-testing/DeleteObjectIDByAliasedPath(ID=${ID})`);
+
+        // @changelog: [customer.name, note], customer : Association to DeleteObjectIDCustomer { ID as cid }
+        expect(await objectIDs('DeleteObjectIDByAliasedPath', ID)).toEqual({ delete: 'Ann, n1' });
+      });
     });
   });
 
