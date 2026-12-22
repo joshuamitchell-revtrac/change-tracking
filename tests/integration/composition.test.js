@@ -601,4 +601,108 @@ describe('composition tracking', () => {
       parent_ID: compositionEntry.ID
     });
   });
+
+  it('links changes of composition targets that are projections on a table to the parent composition entry on create', async () => {
+    // ViewTargetHeads { lines: Composition of many ViewTargetLinesView; info: Composition of one ViewTargetInfoView }
+    // The triggers belong on the tables under the projections, ViewTargetLines and ViewTargetInfos
+    const variantService = await cds.connect.to('VariantTesting');
+    const { ChangeView } = variantService.entities;
+
+    const headID = cds.utils.uuid();
+    const lineID = cds.utils.uuid();
+    const infoID = cds.utils.uuid();
+
+    await POST(`/odata/v4/variant-testing/ViewTargetHeads`, {
+      ID: headID,
+      name: 'head',
+      lines: [{ ID: lineID, qty: 1 }],
+      info: { ID: infoID, text: 'info' }
+    });
+
+    const changes = await SELECT.from(ChangeView).where`entityKey in ${[headID, lineID, infoID]}`;
+
+    const linesEntry = changes.find((c) => c.entityKey === headID && c.attribute === 'lines');
+    expect(linesEntry).toMatchObject({ entity: 'sap.change_tracking.ViewTargetHeads', valueDataType: 'cds.Composition', parent_ID: null });
+    const qtyChange = changes.find((c) => c.entityKey === lineID && c.attribute === 'qty');
+    expect(qtyChange).toMatchObject({
+      entity: 'sap.change_tracking.ViewTargetLines',
+      modification: 'create',
+      valueChangedFrom: null,
+      valueChangedTo: '1',
+      parent_ID: linesEntry.ID
+    });
+
+    const infoEntry = changes.find((c) => c.entityKey === headID && c.attribute === 'info');
+    expect(infoEntry).toMatchObject({ entity: 'sap.change_tracking.ViewTargetHeads', valueDataType: 'cds.Composition', parent_ID: null });
+    const textChange = changes.find((c) => c.entityKey === infoID && c.attribute === 'text');
+    expect(textChange).toMatchObject({
+      entity: 'sap.change_tracking.ViewTargetInfos',
+      modification: 'create',
+      valueChangedFrom: null,
+      valueChangedTo: 'info',
+      parent_ID: infoEntry.ID
+    });
+
+    expect(changes.filter((c) => c.entity.endsWith('View'))).toEqual([]);
+  });
+
+  it('links changes of a composition target that is a projection on a table to the parent composition entry on update', async () => {
+    const variantService = await cds.connect.to('VariantTesting');
+    const { ChangeView } = variantService.entities;
+
+    const headID = cds.utils.uuid();
+    const lineID = cds.utils.uuid();
+
+    await POST(`/odata/v4/variant-testing/ViewTargetHeads`, { ID: headID, name: 'head', lines: [{ ID: lineID, qty: 1 }] });
+    const changesBefore = await SELECT.from(ChangeView).where`entityKey in ${[headID, lineID]}`;
+    const txBefore = changesBefore[0].transactionID;
+
+    await PATCH(`/odata/v4/variant-testing/ViewTargetLinesView(ID=${lineID})`, { qty: 2 });
+
+    const changes = await SELECT.from(ChangeView).where`entityKey in ${[headID, lineID]} and transactionID != ${txBefore}`;
+    const linesEntry = changes.find((c) => c.entityKey === headID && c.attribute === 'lines');
+    expect(linesEntry).toMatchObject({ entity: 'sap.change_tracking.ViewTargetHeads', valueDataType: 'cds.Composition', modification: 'update', parent_ID: null });
+    expect(changes.filter((c) => c.entityKey === lineID)).toMatchObject([
+      {
+        entity: 'sap.change_tracking.ViewTargetLines',
+        attribute: 'qty',
+        modification: 'update',
+        valueChangedFrom: '1',
+        valueChangedTo: '2',
+        parent_ID: linesEntry.ID
+      }
+    ]);
+  });
+
+  it('links changes below a composition target that is a projection on a table through the whole hierarchy', async () => {
+    // ViewTargetHeads -lines-> ViewTargetLinesView (projection on ViewTargetLines) -notes-> ViewTargetNotes
+    const variantService = await cds.connect.to('VariantTesting');
+    const { ChangeView } = variantService.entities;
+
+    const headID = cds.utils.uuid();
+    const lineID = cds.utils.uuid();
+    const noteID = cds.utils.uuid();
+
+    await POST(`/odata/v4/variant-testing/ViewTargetHeads`, { ID: headID, name: 'head', lines: [{ ID: lineID, qty: 1, notes: [{ ID: noteID, text: 'before' }] }] });
+    const changesBefore = await SELECT.from(ChangeView).where`entityKey in ${[headID, lineID, noteID]}`;
+    const txBefore = changesBefore[0].transactionID;
+
+    await PATCH(`/odata/v4/variant-testing/ViewTargetNotes(ID=${noteID})`, { text: 'after' });
+
+    const changes = await SELECT.from(ChangeView).where`entityKey in ${[headID, lineID, noteID]} and transactionID != ${txBefore}`;
+    expect(changes.length).toEqual(3);
+    const linesEntry = changes.find((c) => c.entityKey === headID);
+    expect(linesEntry).toMatchObject({ entity: 'sap.change_tracking.ViewTargetHeads', attribute: 'lines', valueDataType: 'cds.Composition', modification: 'update', parent_ID: null });
+    const notesEntry = changes.find((c) => c.entityKey === lineID);
+    expect(notesEntry).toMatchObject({ entity: 'sap.change_tracking.ViewTargetLines', attribute: 'notes', valueDataType: 'cds.Composition', modification: 'update', parent_ID: linesEntry.ID });
+    const textChange = changes.find((c) => c.entityKey === noteID);
+    expect(textChange).toMatchObject({
+      entity: 'sap.change_tracking.ViewTargetNotes',
+      attribute: 'text',
+      modification: 'update',
+      valueChangedFrom: 'before',
+      valueChangedTo: 'after',
+      parent_ID: notesEntry.ID
+    });
+  });
 });

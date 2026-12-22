@@ -219,3 +219,29 @@ entity ProjectionScoped : cuid {
   publicField : String @changelog;
   secret      : String @changelog;
 }
+
+// Compositions whose targets are projections on the tables that store the composed rows
+entity ViewTargetHeads : cuid {
+  name  : String @changelog;
+  lines : Composition of many ViewTargetLinesView on lines.head = $self;
+  info  : Composition of one ViewTargetInfoView;
+}
+
+entity ViewTargetLines : cuid {
+  head  : Association to one ViewTargetHeads;
+  qty   : Integer @changelog;
+  notes : Composition of many ViewTargetNotes on notes.line = $self;
+}
+
+entity ViewTargetNotes : cuid {
+  line : Association to one ViewTargetLines;
+  text : String @changelog;
+}
+
+entity ViewTargetLinesView as projection on ViewTargetLines;
+
+entity ViewTargetInfos : cuid {
+  text : String @changelog;
+}
+
+entity ViewTargetInfoView as projection on ViewTargetInfos;

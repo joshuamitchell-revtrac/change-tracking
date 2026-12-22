@@ -60,6 +60,12 @@ service VariantTesting {
   entity VersionWithAssignments as projection on my.VersionWithAssignments;
   entity VersionAssignment       as projection on my.VersionAssignment;
 
+  // Compositions whose targets are projections on tables
+  entity ViewTargetHeads     as projection on my.ViewTargetHeads;
+  entity ViewTargetLinesView as projection on my.ViewTargetLinesView;
+  entity ViewTargetInfoView  as projection on my.ViewTargetInfoView;
+  entity ViewTargetNotes     as projection on my.ViewTargetNotes;
+
   entity ServiceLevelTimezoneRenamed as projection on my.DifferentFieldTypes {
     ID,
     srvRenamedDateTimeWDTZ as renamedDateTime,
