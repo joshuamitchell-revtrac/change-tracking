@@ -196,4 +196,38 @@ describe('Service-specific tracking with @changelog: false', () => {
       expect(await updates('sap.capire.incidents.Incidents', ID)).toEqual(['date:2025-01-01->2025-01-02']);
     });
   });
+
+  // The Java test app sets the skip variables in its own handler (ChangeTrackingSkipHandler), for every event.
+  // OData requests do not reach the database as UPSERT on Node, so the tests run UPSERT through the service API.
+  describe.skipIf(isJava)('UPSERT that skips change tracking', () => {
+    const changes = async (entity, ID) => (await SELECT.from('sap.changelog.Changes').where({ entity, entityKey: ID })).map((c) => `${c.modification}:${c.attribute}:${c.valueChangedFrom}->${c.valueChangedTo}`);
+
+    it('is not tracked through a service entity annotated with @changelog: false', async () => {
+      const ID = cds.utils.uuid();
+
+      await cds.tx(async () => {
+        const srv = await cds.connect.to('VariantTesting');
+        // NotTrackedDifferentFieldTypes skips change tracking for the DB entity
+        await srv.run(UPSERT.into(srv.entities.NotTrackedDifferentFieldTypes).entries({ ID, title: 'first' })); // inserts
+        await srv.run(UPSERT.into(srv.entities.NotTrackedDifferentFieldTypes).entries({ ID, title: 'second' })); // updates
+        await UPDATE('sap.change_tracking.DifferentFieldTypes', ID).with({ title: 'third' });
+      });
+
+      expect(await changes('sap.change_tracking.DifferentFieldTypes', ID)).toEqual(['update:title:second->third']);
+    });
+
+    it('is not tracked through a service annotated with @changelog: false', async () => {
+      const ID = cds.utils.uuid();
+
+      await cds.tx({ user: new cds.User.Privileged() }, async () => {
+        const srv = await cds.connect.to('IncidentsAdminService');
+        // IncidentsAdminService skips change tracking for all its entities
+        await srv.run(UPSERT.into(srv.entities.Incidents).entries({ ID, title: 'Incident', date: '2025-01-01' })); // inserts
+        await srv.run(UPSERT.into(srv.entities.Incidents).entries({ ID, title: 'Incident', date: '2025-01-02' })); // updates
+        await UPDATE('sap.capire.incidents.Incidents', ID).with({ date: '2025-01-03' });
+      });
+
+      expect(await changes('sap.capire.incidents.Incidents', ID)).toEqual(['update:date:2025-01-02->2025-01-03']);
+    });
+  });
 });
