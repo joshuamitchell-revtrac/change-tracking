@@ -62,9 +62,10 @@ service VariantTesting {
   // Renames a tracked field one level down, then renames another one and excludes a third on top.
   entity NestedProjectionRenamed as projection on my.NestedProjectionBase { ID, title as heading, note, secret };
   entity NestedProjectionNarrow as projection on NestedProjectionRenamed { *, note as remark } excluding { note, secret };
-  // Table aliases: the columns are paths that start with the alias, one level and two levels down.
+  // Table aliases: the columns are paths that start with the alias, one level and two levels down, and implicitly.
   entity NestedProjectionAliased as select from my.NestedProjectionBase as b { key b.ID, b.title as heading, b.note };
   entity NestedProjectionTopAliased as projection on NestedProjectionMid as m { m.ID, m.title as heading };
+  entity NestedProjectionImplicitAlias as projection on my.NestedProjectionBase { NestedProjectionBase.ID, NestedProjectionBase.note as remark };
   // Change-tracked only through the entity-level @changelog of its base: exposes none of the tracked fields.
   entity EntityLevelTrackedNoFields as projection on my.EntityLevelTracked { ID, name };
 

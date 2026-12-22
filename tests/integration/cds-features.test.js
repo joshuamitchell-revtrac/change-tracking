@@ -601,6 +601,13 @@ describe('CDS Features', () => {
       expect(changes).toEqual(['title'].flatMap((attribute) => [expectedRow(ID, attribute, 'create'), expectedRow(ID, attribute, 'update')]));
     });
 
+    it('scopes the changes of a projection with an implicit table alias to the exposed fields', async () => {
+      const ID = await createAndUpdate();
+
+      const changes = await readChanges(`/odata/v4/variant-testing/NestedProjectionImplicitAlias(ID=${ID})`);
+      expect(changes).toEqual(['note'].flatMap((attribute) => [expectedRow(ID, attribute, 'create'), expectedRow(ID, attribute, 'update')]));
+    });
+
     // EntityLevelTrackedNoFields is change-tracked through the entity-level @changelog of its base only
     it('returns no changes for a projection that exposes none of the tracked fields', async () => {
       const ID = cds.utils.uuid();
