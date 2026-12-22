@@ -165,6 +165,27 @@ describe('@changelog annotation interpretation', () => {
     expect(changes[0].objectID).toEqual('updated placeOfBirth, Emily, Brontë, <empty>, <empty>, 1818-07-30');
   });
 
+  it('tracks associations with aliased foreign keys and resolves their labels', async () => {
+    const [customerID, otherCustomerID, orderID] = [cds.utils.uuid(), cds.utils.uuid(), cds.utils.uuid()];
+    await INSERT.into('sap.change_tracking.AliasFkCustomers').entries([
+      { ID: customerID, name: 'ACME Corp' },
+      { ID: otherCustomerID, name: 'Globex' }
+    ]);
+
+    // customer { ID as cid } @changelog: [customer.name], buyer { ID as bid } @changelog: ('Buyer ' || buyer.name)
+    await INSERT.into('sap.change_tracking.AliasFkOrders').entries({ ID: orderID, customer_cid: customerID, buyer_bid: otherCustomerID, note: 'first' });
+    await UPDATE('sap.change_tracking.AliasFkOrders', orderID).with({ customer_cid: otherCustomerID });
+
+    const changeOf = (modification, attribute) =>
+      SELECT.one
+        .from('sap.changelog.Changes')
+        .where({ entity: 'sap.change_tracking.AliasFkOrders', entityKey: orderID, modification, attribute })
+        .columns('objectID', 'valueChangedFrom', 'valueChangedTo', 'valueChangedFromLabel', 'valueChangedToLabel');
+    expect(await changeOf('create', 'customer')).toEqual({ objectID: 'ACME Corp', valueChangedFrom: null, valueChangedTo: customerID, valueChangedFromLabel: null, valueChangedToLabel: 'ACME Corp' });
+    expect(await changeOf('create', 'buyer')).toEqual({ objectID: 'ACME Corp', valueChangedFrom: null, valueChangedTo: otherCustomerID, valueChangedFromLabel: null, valueChangedToLabel: 'Buyer Globex' });
+    expect(await changeOf('update', 'customer')).toEqual({ objectID: 'Globex', valueChangedFrom: customerID, valueChangedTo: otherCustomerID, valueChangedFromLabel: 'ACME Corp', valueChangedToLabel: 'Globex' });
+  });
+
   // REVISIT: db-services only puts the root query of a deep query first
   it('resolves objectID through chained associations to parent entities', async () => {
     const variantSrv = await cds.connect.to('VariantTesting');

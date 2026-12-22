@@ -219,3 +219,15 @@ entity ProjectionScoped : cuid {
   publicField : String @changelog;
   secret      : String @changelog;
 }
+
+// Tracked associations whose foreign keys are aliased: the columns are named customer_cid and buyer_bid
+entity AliasFkCustomers : cuid {
+  name : String;
+}
+
+@changelog: [customer.name]
+entity AliasFkOrders : cuid {
+  customer : Association to one AliasFkCustomers { ID as cid } @changelog: [customer.name];
+  buyer    : Association to one AliasFkCustomers { ID as bid } @changelog: ('Buyer ' || buyer.name);
+  note     : String @changelog;
+}
