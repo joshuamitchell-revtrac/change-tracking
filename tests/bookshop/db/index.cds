@@ -219,3 +219,28 @@ entity ProjectionScoped : cuid {
   publicField : String @changelog;
   secret      : String @changelog;
 }
+
+// Associations named on their own in @changelog, as objectID part and as label
+entity AssocOnlyCustomers : cuid {
+  name : String;
+}
+
+entity AssocOnlyAreas {
+  key country : String;
+  key code    : String;
+      name    : String;
+}
+
+@changelog: [customer, area, region]
+entity AssocOnlyOrders : cuid {
+  customer : Association to one AssocOnlyCustomers @changelog: [customer];
+  area     : Association to one AssocOnlyAreas     @changelog: [area];
+  region   : String                                @changelog;
+}
+
+@changelog: [name, areas]
+entity AssocOnlyCountries {
+  key code  : String;
+      name  : String @changelog;
+      areas : Association to many AssocOnlyAreas on areas.country = code;
+}

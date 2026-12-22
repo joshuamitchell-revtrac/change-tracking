@@ -165,6 +165,39 @@ describe('@changelog annotation interpretation', () => {
     expect(changes[0].objectID).toEqual('updated placeOfBirth, Emily, Brontë, <empty>, <empty>, 1818-07-30');
   });
 
+  it('uses the foreign keys of an association named on its own in @changelog as objectID part and label', async () => {
+    const [customerID, otherCustomerID, orderID] = [cds.utils.uuid(), cds.utils.uuid(), cds.utils.uuid()];
+    const areaCode = cds.utils.uuid();
+    await INSERT.into('sap.change_tracking.AssocOnlyCustomers').entries([
+      { ID: customerID, name: 'ACME Corp' },
+      { ID: otherCustomerID, name: 'Globex' }
+    ]);
+    await INSERT.into('sap.change_tracking.AssocOnlyAreas').entries({ country: 'DE', code: areaCode, name: 'Bavaria' });
+
+    // @changelog: [customer, area, region] on the entity, [customer] and [area] on the associations
+    await INSERT.into('sap.change_tracking.AssocOnlyOrders').entries({ ID: orderID, customer_ID: customerID, area_country: 'DE', area_code: areaCode, region: 'EU' });
+    await UPDATE('sap.change_tracking.AssocOnlyOrders', orderID).with({ customer_ID: otherCustomerID });
+
+    const changeOf = (modification, attribute) =>
+      SELECT.one.from('sap.changelog.Changes').where({ entity: 'sap.change_tracking.AssocOnlyOrders', entityKey: orderID, modification, attribute }).columns('objectID', 'valueChangedFromLabel', 'valueChangedToLabel');
+    expect(await changeOf('create', 'customer')).toEqual({ objectID: `${customerID}, DE, ${areaCode}, EU`, valueChangedFromLabel: null, valueChangedToLabel: customerID });
+    expect(await changeOf('create', 'area')).toEqual({ objectID: `${customerID}, DE, ${areaCode}, EU`, valueChangedFromLabel: null, valueChangedToLabel: `DE, ${areaCode}` });
+    expect(await changeOf('update', 'customer')).toEqual({ objectID: `${otherCustomerID}, DE, ${areaCode}, EU`, valueChangedFromLabel: customerID, valueChangedToLabel: otherCustomerID });
+
+    // The objectID of a deletion comes from the deleted row
+    await cds.delete('sap.change_tracking.AssocOnlyOrders', orderID);
+    expect(await changeOf('delete', 'area')).toEqual({ objectID: `${otherCustomerID}, DE, ${areaCode}, EU`, valueChangedFromLabel: `DE, ${areaCode}`, valueChangedToLabel: null });
+  });
+
+  it('skips an association without foreign keys named on its own in the @changelog objectID', async () => {
+    const code = cds.utils.uuid();
+    // @changelog: [name, areas] with areas an association to many
+    await INSERT.into('sap.change_tracking.AssocOnlyCountries').entries({ code, name: 'Germany' });
+
+    const changes = await SELECT.from('sap.changelog.Changes').where({ entity: 'sap.change_tracking.AssocOnlyCountries', entityKey: code }).columns('attribute', 'objectID', 'valueChangedTo');
+    expect(changes).toEqual([{ attribute: 'name', objectID: 'Germany', valueChangedTo: 'Germany' }]);
+  });
+
   // REVISIT: db-services only puts the root query of a deep query first
   it('resolves objectID through chained associations to parent entities', async () => {
     const variantSrv = await cds.connect.to('VariantTesting');
