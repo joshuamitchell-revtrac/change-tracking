@@ -318,6 +318,8 @@ describe('change log generation', () => {
       expect(changes).toEqual([]);
     });
 
+    // In a deep update CAP Java also updates the unchanged child rows sent, CAP Node does not. So this test
+    // reproduces the bug only on the Java runtime (H2); on SQLite, Postgres and HANA via Node it is a regression guard.
     it('logs only the composition chain of the changed child when a deep update sends unchanged children', async () => {
       const variantTesting = await cds.connect.to('VariantTesting');
       const { ChangeView } = variantTesting.entities;

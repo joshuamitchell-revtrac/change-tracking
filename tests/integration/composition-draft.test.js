@@ -1151,6 +1151,9 @@ describe('composition tracking (draft)', () => {
   });
 
   describe('Unchanged children', () => {
+    // On draft activation CAP Java also updates unchanged child rows, CAP Node does not. So these
+    // tests reproduce the bug only on the Java runtime (H2); on SQLite, Postgres and HANA via Node they
+    // are regression guards.
     it('does not log composition entries when a draft is activated without changes', async () => {
       const variantTesting = await cds.connect.to('VariantTesting');
       const { ChangeView } = variantTesting.entities;
