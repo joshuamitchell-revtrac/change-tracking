@@ -651,4 +651,47 @@ describe('composition tracking', () => {
       parent_ID: null
     });
   });
+
+  it('records child changes without a parent entry when the backlink binds a non-key element instead of a parent key', async () => {
+    const { ChangeView } = (await cds.connect.to('AdminService')).entities;
+    // PkByName.pair is `Association to PkPair { region, name }`, PkPair's keys are (region, seq):
+    // the backlink binds as many columns as PkPair has keys, but does not identify one PkPair.
+    const region = cds.utils.uuid().slice(0, 8);
+    const name = cds.utils.uuid().slice(0, 4);
+    await POST(`/odata/v4/variant-testing/PkPair`, { region, seq: 1, name });
+    await POST(`/odata/v4/variant-testing/PkPair`, { region, seq: 2, name });
+
+    const childID = cds.utils.uuid();
+    await POST(`/odata/v4/variant-testing/PkByName`, { ID: childID, pair_region: region, pair_name: name, note: 'Child note' });
+
+    const noteChange = await SELECT.one.from(ChangeView).where({ entityKey: childID, attribute: 'note' });
+    expect(noteChange).toMatchObject({ entity: 'sap.change_tracking.PkByName', modification: 'create', valueChangedTo: 'Child note', parent_ID: null });
+    const pairKeys = [`${region.length},${region};${name.length},${name}`, `${region.length},${region};1,1`, `${region.length},${region};1,2`];
+    const parentEntries = await SELECT.from(ChangeView).where({ entity: 'sap.change_tracking.PkPair', attribute: 'byName', entityKey: { in: pairKeys } });
+    expect(parentEntries).toEqual([]);
+  });
+
+  it('links child changes to their parent when the on condition of an unmanaged backlink lists the operands in either order', async () => {
+    const { ChangeView } = (await cds.connect.to('AdminService')).entities;
+    // PkReversed.pair is `on pair_region = pair.region and pair.seq = pair_seq`.
+    // A sibling PkPair of the same region must not be picked up instead.
+    const region = cds.utils.uuid().slice(0, 8);
+    await POST(`/odata/v4/variant-testing/PkPair`, { region, seq: 1, name: 'Pair 1' });
+    await POST(`/odata/v4/variant-testing/PkPair`, { region, seq: 2, name: 'Pair 2' });
+
+    const childID = cds.utils.uuid();
+    await POST(`/odata/v4/variant-testing/PkReversed`, { ID: childID, pair_region: region, pair_seq: 2, note: 'Child note' });
+
+    const noteChange = await SELECT.one.from(ChangeView).where({ entityKey: childID, attribute: 'note' });
+    expect(noteChange).toMatchObject({ entity: 'sap.change_tracking.PkReversed', modification: 'create', valueChangedTo: 'Child note' });
+    const parentEntry = await SELECT.one.from(ChangeView).where({ ID: noteChange.parent_ID });
+    expect(parentEntry).toMatchObject({
+      entity: 'sap.change_tracking.PkPair',
+      attribute: 'reversed',
+      valueDataType: 'cds.Composition',
+      entityKey: `${region.length},${region};1,2`,
+      objectID: 'Pair 2',
+      parent_ID: null
+    });
+  });
 });

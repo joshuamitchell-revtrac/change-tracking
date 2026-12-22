@@ -68,6 +68,11 @@ service VariantTesting {
   entity PkMid  as projection on my.PkMid;
   entity PkLeaf as projection on my.PkLeaf;
 
+  // Backlinks binding a non-key element of PkPair, or its keys with reversed operands
+  entity PkPair     as projection on my.PkPair;
+  entity PkByName   as projection on my.PkByName;
+  entity PkReversed as projection on my.PkReversed;
+
   // Full projection exposes both tracked fields, restricted to admin.
   @restrict: [{ grant: '*', to: 'admin' }]
   entity ProjectionScopedFull as projection on my.ProjectionScoped;

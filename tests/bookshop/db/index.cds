@@ -308,6 +308,30 @@ entity PkLeaf : cuid {
   note : String @changelog;
 }
 
+// Backlinks that bind as many columns as PkPair has keys, but not all of its keys
+// (PkByName binds `name` instead of `seq`), or all of its keys with the operands of
+// the on condition in either order (PkReversed).
+@changelog: [name]
+entity PkPair {
+  key region   : String;
+  key seq      : Integer;
+      name     : String;
+      byName   : Composition of many PkByName on byName.pair = $self;
+      reversed : Composition of many PkReversed on reversed.pair = $self;
+}
+
+entity PkByName : cuid {
+  pair : Association to one PkPair { region, name };
+  note : String @changelog;
+}
+
+entity PkReversed : cuid {
+  pair_region : String;
+  pair_seq    : Integer;
+  pair        : Association to one PkPair on pair_region = pair.region and pair.seq = pair_seq;
+  note        : String @changelog;
+}
+
 // a full projection and a narrow one that excludes `secret`. Used to check whether
 // /changes on the narrow projection leaks changelog rows for the hidden field.
 entity ProjectionScoped : cuid {

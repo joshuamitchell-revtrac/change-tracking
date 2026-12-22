@@ -13,6 +13,7 @@ describe('composition parent binding', () => {
       entity Parent {
         key region   : String;
         key seq      : String;
+            name     : String;
             children : Composition of many Child on children.parent = $self;
             aliased  : Composition of many AliasedChild on aliased.parent = $self;
             unmanaged : Composition of many UnmanagedChild on unmanaged.parent = $self;
@@ -26,6 +27,14 @@ describe('composition parent binding', () => {
             parent_reg : String;
             parent     : Association to Parent on parent.seq = parent_seq and parent.region = parent_reg;
       }
+      entity ReversedChild {
+        key ID         : UUID;
+            parent_seq : String;
+            parent_reg : String;
+            parent     : Association to Parent on parent_reg = parent.region and parent.seq = parent_seq;
+      }
+      // Binds as many columns as Parent has keys, but name instead of the key seq
+      entity NonKeyChild { key ID : UUID; parent : Association to Parent { region, name }; }
     `)
   );
   const parent = runtimeCSN.definitions['my.Parent'];
@@ -40,5 +49,13 @@ describe('composition parent binding', () => {
 
   it('returns the foreign keys of an unmanaged backlink in the order of the parent keys', () => {
     expect(getCompositionParentBinding(runtimeCSN.definitions['my.UnmanagedChild'], parent)).toEqual(['parent_reg', 'parent_seq']);
+  });
+
+  it('returns the foreign keys of an unmanaged backlink whose on condition lists the operands in either order', () => {
+    expect(getCompositionParentBinding(runtimeCSN.definitions['my.ReversedChild'], parent)).toEqual(['parent_reg', 'parent_seq']);
+  });
+
+  it('returns no foreign keys for a backlink that does not bind every key of the parent', () => {
+    expect(getCompositionParentBinding(runtimeCSN.definitions['my.NonKeyChild'], parent)).toEqual([]);
   });
 });

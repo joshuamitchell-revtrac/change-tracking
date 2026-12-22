@@ -41,3 +41,27 @@ entity Bottom : cuid {
   middle : Association to Middle;
   note   : String @changelog;
 }
+
+// The backlinks bind as many columns as Pair has keys, but not all of its keys
+// (ByName binds `name` instead of `seq`), or all of its keys with the operands of
+// the on condition in either order (Reversed)
+@changelog: [name]
+entity Pair {
+  key region   : String;
+  key seq      : Integer;
+      name     : String;
+      byName   : Composition of many ByName on byName.pair = $self;
+      reversed : Composition of many Reversed on reversed.pair = $self;
+}
+
+entity ByName : cuid {
+  pair : Association to Pair { region, name };
+  note : String @changelog;
+}
+
+entity Reversed : cuid {
+  pair_region : String;
+  pair_seq    : Integer;
+  pair        : Association to Pair on pair_region = pair.region and pair.seq = pair_seq;
+  note        : String @changelog;
+}

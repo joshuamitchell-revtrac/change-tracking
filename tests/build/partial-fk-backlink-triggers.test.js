@@ -15,9 +15,10 @@ const generators = {
 // All strings in a generator result (SQL text, or objects holding SQL / Java source)
 const strings = (v) => (typeof v === 'string' ? [v] : v && typeof v === 'object' ? Object.values(v).flatMap(strings) : []);
 
-// Root -> Mid (key region, key seq) -> Leaf, where Leaf's backlink covers only Mid's `region`, and
-// Top (key a, key b) -> Middle -> Bottom, where Middle's backlink covers only Top's `a`
-describe.each(Object.keys(generators))('%s triggers for a backlink to part of a composite key', (db) => {
+// Root -> Mid (key region, key seq) -> Leaf, where Leaf's backlink covers only Mid's `region`,
+// Top (key a, key b) -> Middle -> Bottom, where Middle's backlink covers only Top's `a`, and
+// Pair (key region, key seq) -> ByName / Reversed, whose backlinks bind `region, name` / both keys
+describe.each(Object.keys(generators))('%s triggers for backlinks to a composite key', (db) => {
   let csn;
   beforeAll(async () => {
     csn = await cds.load(path.join(__dirname, 'fixtures/partial-fk-backlink.cds'), { silent: true });
@@ -45,6 +46,37 @@ describe.each(Object.keys(generators))('%s triggers for a backlink to part of a 
     expect(bottomLines('my.Middle').length).toBeGreaterThan(0);
     expect(bottomLines('undefined')).toEqual([]);
     expect(bottomLines('my.Top')).toEqual([]);
+  });
+
+  it('records changes without a composition entry for a Pair whose backlink binds a non-key element instead of a key', () => {
+    const byNameLines = triggerLines('my.ByName');
+    expect(byNameLines('my.ByName').length).toBeGreaterThan(0);
+    // `{ region, name }` binds as many columns as Pair has keys, but not its key `seq`
+    expect(byNameLines('my.Pair')).toEqual([]);
+  });
+
+  it('links changes to their Pair through an unmanaged backlink whose on condition lists the operands in either order', () => {
+    const reversedLines = triggerLines('my.Reversed');
+    expect(reversedLines('my.Pair').length).toBeGreaterThan(0);
+    expect(reversedLines('undefined')).toEqual([]);
+  });
+
+  it('warns once per backlink that does not identify its parent', () => {
+    const { runtimeCSN, hierarchy, entities } = prepareCSNForTriggers(csn);
+    const LOG = cds.log('change-tracking');
+    const { warn } = LOG;
+    const warnings = [];
+    LOG.warn = (...args) => warnings.push(args.join(' '));
+    try {
+      generateTriggersForEntities(runtimeCSN, hierarchy, entities, generators[db]());
+      const about = (entity, composition) => warnings.filter((w) => w.includes(entity) && w.includes(composition));
+      expect(about('my.Leaf', 'my.Mid.leaves')).toHaveLength(1);
+      expect(about('my.Middle', 'my.Top.middles')).toHaveLength(1);
+      expect(about('my.ByName', 'my.Pair.byName')).toHaveLength(1);
+      expect(warnings).toHaveLength(3);
+    } finally {
+      LOG.warn = warn;
+    }
   });
 
   it('still links Mid changes to their Root', () => {
