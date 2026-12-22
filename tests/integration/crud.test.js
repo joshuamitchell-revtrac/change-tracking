@@ -150,6 +150,36 @@ describe('change log generation', () => {
       expect(boolChange3.valueChangedFrom).toEqual(null);
       expect(boolChange3.valueChangedTo).toEqual('false');
     });
+
+    describe('objectID of delete entries', () => {
+      const objectIDs = async (entity, ID) => {
+        const { ChangeView } = (await cds.connect.to('VariantTesting')).entities;
+        const changes = await SELECT.from(ChangeView).where({ entity: `sap.change_tracking.${entity}`, entityKey: ID, attribute: 'note' });
+        return Object.fromEntries(changes.map((c) => [c.modification, c.objectID]));
+      };
+
+      it('evaluates association paths and stored computed elements from the deleted row', async () => {
+        const customerID = cds.utils.uuid();
+        const ID = cds.utils.uuid();
+        await POST(`/odata/v4/variant-testing/DeleteObjectIDCustomer`, { ID: customerID, name: 'Ann' });
+        await POST(`/odata/v4/variant-testing/DeleteObjectIDByPath`, { ID, customer_ID: customerID, note: 'n1' });
+        await DELETE(`/odata/v4/variant-testing/DeleteObjectIDByPath(ID=${ID})`);
+
+        // @changelog: [customer.name, createdBy, note]
+        expect(await objectIDs('DeleteObjectIDByPath', ID)).toEqual({ delete: 'Ann, alice, n1' });
+      });
+
+      it('evaluates expressions from the deleted row', async () => {
+        const customerID = cds.utils.uuid();
+        const ID = cds.utils.uuid();
+        await POST(`/odata/v4/variant-testing/DeleteObjectIDCustomer`, { ID: customerID, name: 'Ann' });
+        await POST(`/odata/v4/variant-testing/DeleteObjectIDByExpression`, { ID, customer_ID: customerID, note: 'n1' });
+        await DELETE(`/odata/v4/variant-testing/DeleteObjectIDByExpression(ID=${ID})`);
+
+        // @changelog: (customer.name || ' / ' || note)
+        expect(await objectIDs('DeleteObjectIDByExpression', ID)).toEqual({ delete: 'Ann / n1' });
+      });
+    });
   });
 
   describe('UPSERT operations', () => {

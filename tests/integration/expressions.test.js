@@ -210,7 +210,7 @@ describe('Expression-based @changelog annotations', () => {
       expect(deleteChanges.length).toEqual(1);
       expect(deleteChanges[0].valueChangedFrom).toEqual('99');
       expect(deleteChanges[0].valueChangedTo).toBeNull();
-      expect(deleteChanges[0].objectID).toEqual(`${level2ID}, Level2, 99`);
+      expect(deleteChanges[0].objectID).toEqual(`${level2ID}, Level2, 99, ${rootID}`);
     });
   });
 

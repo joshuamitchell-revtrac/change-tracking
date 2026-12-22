@@ -1,6 +1,9 @@
 using from './change-logs';
 using from './joins-and-unions';
-using {cuid} from '@sap/cds/common';
+using {
+  cuid,
+  managed
+} from '@sap/cds/common';
 
 
 namespace sap.change_tracking;
@@ -218,4 +221,22 @@ entity SkipLeaf : cuid {
 entity ProjectionScoped : cuid {
   publicField : String @changelog;
   secret      : String @changelog;
+}
+
+// Delete entries take their objectID from the deleted row: a path through an association,
+// a stored @Core.Computed element (createdBy) and an expression
+entity DeleteObjectIDCustomer : cuid {
+  name : String;
+}
+
+@changelog: [customer.name, createdBy, note]
+entity DeleteObjectIDByPath : cuid, managed {
+  customer : Association to DeleteObjectIDCustomer;
+  note     : String @changelog;
+}
+
+@changelog: (customer.name || ' / ' || note)
+entity DeleteObjectIDByExpression : cuid {
+  customer : Association to DeleteObjectIDCustomer;
+  note     : String @changelog;
 }

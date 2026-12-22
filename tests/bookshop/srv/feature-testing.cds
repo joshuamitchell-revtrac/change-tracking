@@ -60,6 +60,10 @@ service VariantTesting {
   entity VersionWithAssignments as projection on my.VersionWithAssignments;
   entity VersionAssignment       as projection on my.VersionAssignment;
 
+  entity DeleteObjectIDCustomer     as projection on my.DeleteObjectIDCustomer;
+  entity DeleteObjectIDByPath       as projection on my.DeleteObjectIDByPath;
+  entity DeleteObjectIDByExpression as projection on my.DeleteObjectIDByExpression;
+
   entity ServiceLevelTimezoneRenamed as projection on my.DifferentFieldTypes {
     ID,
     srvRenamedDateTimeWDTZ as renamedDateTime,
