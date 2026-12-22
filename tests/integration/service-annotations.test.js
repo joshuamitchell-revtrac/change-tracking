@@ -138,6 +138,20 @@ describe('Service-specific tracking with @changelog: false', () => {
     expect(leafChanges).toEqual([]);
   });
 
+  it('honors entity-level @changelog: false on a composition target whose elements are annotated with @changelog', async () => {
+    // EntityOptOutKids is @changelog: false, but includes an aspect with `note @changelog`
+    const parentID = cds.utils.uuid();
+    const kidID = cds.utils.uuid();
+    await POST('/odata/v4/variant-testing/EntityOptOutParents', { ID: parentID, name: 'parent', kids: [{ ID: kidID, note: 'a' }] });
+    await PATCH(`/odata/v4/variant-testing/EntityOptOutKids(ID=${kidID})`, { note: 'b' });
+    await UPDATE('sap.change_tracking.EntityOptOutKids', kidID).with({ note: 'c' });
+
+    const changes = await SELECT.from('sap.changelog.Changes').where`entityKey in ${[parentID, kidID]}`;
+    expect(changes.map(({ entity, attribute, valueChangedFrom, valueChangedTo }) => ({ entity, attribute, valueChangedFrom, valueChangedTo }))).toEqual([
+      { entity: 'sap.change_tracking.EntityOptOutParents', attribute: 'name', valueChangedFrom: null, valueChangedTo: 'parent' }
+    ]);
+  });
+
   it('Should not track if entity is annotated @changelog: false', async () => {
     const { data: record } = await POST(`/odata/v4/variant-testing/DifferentFieldTypes`, {
       number: 1,

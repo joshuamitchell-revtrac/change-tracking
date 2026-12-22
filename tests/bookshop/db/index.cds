@@ -219,3 +219,18 @@ entity ProjectionScoped : cuid {
   publicField : String @changelog;
   secret      : String @changelog;
 }
+
+// Composition target that opts out of change tracking at entity level, although an included aspect tracks a field
+aspect EntityOptOutNote {
+  note : String @changelog;
+}
+
+entity EntityOptOutParents : cuid {
+  name : String @changelog;
+  kids : Composition of many EntityOptOutKids on kids.parent = $self;
+}
+
+@changelog: false
+entity EntityOptOutKids : cuid, EntityOptOutNote {
+  parent : Association to one EntityOptOutParents;
+}

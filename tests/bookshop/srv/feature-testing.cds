@@ -60,6 +60,10 @@ service VariantTesting {
   entity VersionWithAssignments as projection on my.VersionWithAssignments;
   entity VersionAssignment       as projection on my.VersionAssignment;
 
+  // Composition target annotated with entity-level @changelog: false
+  entity EntityOptOutParents as projection on my.EntityOptOutParents;
+  entity EntityOptOutKids    as projection on my.EntityOptOutKids;
+
   entity ServiceLevelTimezoneRenamed as projection on my.DifferentFieldTypes {
     ID,
     srvRenamedDateTimeWDTZ as renamedDateTime,
