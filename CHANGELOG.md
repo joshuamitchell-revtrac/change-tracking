@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/).
 
 ### Fixed
 - `cds build` no longer crashes with `Cannot read properties of undefined (reading 'projection')` for service projections on entities with parameters
+- The composition entry written for a change of a composition of one child without entity-level `@changelog` now shows the parent's objectID, as documented, instead of the child's key on SQLite, Postgres and H2
 
 ## Version 2.2.3 - 2026-10-09
 
