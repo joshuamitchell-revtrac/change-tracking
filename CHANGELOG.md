@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/).
 
 ### Fixed
 - `cds build` no longer crashes with `Cannot read properties of undefined (reading 'projection')` for service projections on entities with parameters
-- Change-tracked entities without keys are skipped with a warning instead of failing the trigger generation with `Cannot convert undefined or null to object` on all databases
+- Change-tracked entities without keys are skipped with a warning, and entities without keys are no longer used as composition parents, instead of failing the trigger generation with `Cannot convert undefined or null to object` on all databases
 
 ## Version 2.2.3 - 2026-10-09
 
