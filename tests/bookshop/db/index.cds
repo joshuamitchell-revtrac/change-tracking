@@ -138,6 +138,25 @@ entity ObjectIdFallbackChild : cuid {
   name     : String @changelog;
 }
 
+// Composition chain whose children can be created without a parent
+entity NullKeyTop : cuid {
+  name : String @changelog;
+  mids : Composition of many NullKeyMid
+           on mids.top = $self;
+}
+
+entity NullKeyMid : cuid {
+  top    : Association to one NullKeyTop;
+  name   : String @changelog;
+  leaves : Composition of many NullKeyLeaf
+             on leaves.mid = $self;
+}
+
+entity NullKeyLeaf : cuid {
+  mid  : Association to one NullKeyMid;
+  name : String @changelog;
+}
+
 @cds.persistence.skip
 entity NonExistentTable : cuid {
       name : String;

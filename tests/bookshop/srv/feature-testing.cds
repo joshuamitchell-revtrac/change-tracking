@@ -22,6 +22,10 @@ service VariantTesting {
 
   entity ObjectIdFallbackParent as projection on my.ObjectIdFallbackParent;
 
+  entity NullKeyTop  as projection on my.NullKeyTop;
+  entity NullKeyMid  as projection on my.NullKeyMid;
+  entity NullKeyLeaf as projection on my.NullKeyLeaf;
+
   entity ChangeView as projection on change.ChangeView;
 
   @changelog: false

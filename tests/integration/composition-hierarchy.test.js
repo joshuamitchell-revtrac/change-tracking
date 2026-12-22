@@ -319,4 +319,37 @@ describe('change log generation', () => {
     expect(changes[0].parent_entityKey).toEqual(lvl1ID);
     expect(changes[0].parent_entity).toEqual('sap.change_tracking.Level1Sample');
   });
+
+  // NullKeyMid is a child of the NullKeyTop.mids composition, but created without a NullKeyTop: neither it nor its leaves
+  // have a NullKeyTop.mids entry to be linked to. Skipped on H2: on main its triggers still write composition entries with a
+  // NULL entityKey here, which bugfix/fix-h2-null-key-composition-entries fixes.
+  describe.skipIf(cds.env.env === 'java')('composition children without parent (NullKeyTop -> NullKeyMid -> NullKeyLeaf)', () => {
+    const nameChange = (entity, ID, modification) => SELECT.one.from('sap.changelog.Changes').where({ entity: `sap.change_tracking.${entity}`, entityKey: ID, attribute: 'name', modification });
+    const compositionEntries = (transactionID) => SELECT.from('sap.changelog.Changes').columns('ID', 'parent_ID', 'entity', 'entityKey', 'attribute').where({ valueDataType: 'cds.Composition', transactionID });
+
+    it('writes no composition entry for the missing parent', async () => {
+      const midID = cds.utils.uuid();
+      const leafID = cds.utils.uuid();
+
+      await POST(`/odata/v4/variant-testing/NullKeyMid`, { ID: midID, name: 'mid', leaves: [{ ID: leafID, name: 'leaf' }] });
+
+      const midCreate = await nameChange('NullKeyMid', midID, 'create');
+      const created = await compositionEntries(midCreate.transactionID);
+      expect(created).toEqual([{ ID: created[0]?.ID, parent_ID: null, entity: 'sap.change_tracking.NullKeyMid', entityKey: midID, attribute: 'leaves' }]);
+      expect(midCreate.parent_ID).toEqual(null);
+      expect((await nameChange('NullKeyLeaf', leafID, 'create')).parent_ID).toEqual(created[0].ID);
+
+      // An update of the parentless child writes no composition entry at all
+      await PATCH(`/odata/v4/variant-testing/NullKeyMid(ID=${midID})`, { name: 'mid updated' });
+      const midUpdate = await nameChange('NullKeyMid', midID, 'update');
+      expect(midUpdate).toMatchObject({ valueChangedFrom: 'mid', valueChangedTo: 'mid updated', parent_ID: null });
+      expect(await compositionEntries(midUpdate.transactionID)).toEqual([]);
+
+      // An update of the leaf writes the entry of its parent, but none for its missing grandparent
+      await PATCH(`/odata/v4/variant-testing/NullKeyLeaf(ID=${leafID})`, { name: 'leaf updated' });
+      const leafUpdate = await nameChange('NullKeyLeaf', leafID, 'update');
+      const updated = await compositionEntries(leafUpdate.transactionID);
+      expect(updated).toEqual([{ ID: leafUpdate.parent_ID, parent_ID: null, entity: 'sap.change_tracking.NullKeyMid', entityKey: midID, attribute: 'leaves' }]);
+    });
+  });
 });
