@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/).
 
 ### Fixed
 - `cds build` no longer crashes with `Cannot read properties of undefined (reading 'projection')` for service projections on entities with parameters
+- An association named on its own in an entity-level `@changelog` (e.g. `@changelog: [customer, region]`) or in its own element-level `@changelog` (e.g. `customer @changelog: [customer]`) now stands for its foreign key values in the objectID and label, instead of making every write to the entity fail on SQLite, Postgres and HANA (on H2, labels failed and objectIDs fell back to the entity key); associations without foreign keys (e.g. to-many) are skipped there with a warning
 
 ## Version 2.2.3 - 2026-10-09
 
