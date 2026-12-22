@@ -1,13 +1,19 @@
 const path = require('path');
 const cds = require('@sap/cds');
 
+// Loads cds.test for its describe / test / expect globals; no server is started
 void cds.test;
 
 // `cds.sql.names: quoted` keeps the CDS names as case-sensitive, quoted identifiers (e.g. "sap.changelog.Changes"."entityKey").
 // The compiler only accepts it for SAP HANA, so this is a build test that runs the same on every database.
 // It must be switched on before any CQN2SQL instance is created: @cap-js/db-service then replaces `quote` / `name`
-// on the CQN2SQL prototypes for the rest of the process, which is why this lives in a test file of its own.
+// on the CQN2SQL prototypes for the rest of the process. That cannot be undone, so this file relies on vitest
+// running each test file in its own isolated module environment; the setting itself is restored after the file.
+const previousSqlNames = cds.env.sql.names;
 cds.env.sql.names = 'quoted';
+afterAll(() => {
+  cds.env.sql.names = previousSqlNames;
+});
 require('../../cds-plugin.js');
 
 const changesColumns = [
