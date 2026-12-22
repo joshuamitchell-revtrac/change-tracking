@@ -62,4 +62,33 @@ describe('change-tracked entities without keys', () => {
     expect(entitiesWithTriggers).toEqual(['keyless.Notes']);
     expect(warnings.sort()).toEqual([expect.stringContaining("'keyless.Events'"), expect.stringContaining("'keyless.Logs'")]);
   });
+
+  // An entity without keys has no row to link the changes of the entities it composes to
+  const keylessParentCsn = cds.compile(`
+    namespace keyless;
+
+    entity Heads {
+      title : String @changelog;
+      info  : Composition of one Infos;
+    }
+
+    entity Infos {
+      key ID   : Integer;
+          text : String @changelog;
+    }
+  `);
+
+  it.each(Object.keys(generators))('do not link the changes of the entities they compose on %s', (db) => {
+    const { runtimeCSN, hierarchy, entities } = prepareCSNForTriggers(keylessParentCsn);
+    const generator = generators[db]();
+    const triggersByEntity = {};
+    generateTriggersForEntities(runtimeCSN, hierarchy, entities, (model, entity, ...args) => {
+      const triggers = generator(model, entity, ...args);
+      if ([].concat(triggers ?? []).length) triggersByEntity[entity.name] = JSON.stringify(triggers);
+      return triggers;
+    });
+
+    expect(Object.keys(triggersByEntity)).toEqual(['keyless.Infos']);
+    expect(triggersByEntity['keyless.Infos']).not.toMatch(/keyless[._]Heads/i);
+  });
 });
