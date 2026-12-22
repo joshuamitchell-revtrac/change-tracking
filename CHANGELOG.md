@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/).
 
 ### Fixed
 - `cds build` no longer crashes with `Cannot read properties of undefined (reading 'projection')` for service projections on entities with parameters
-- The `changes` of an entity keyed by an association to a target with several keys (e.g. `key target : Association to Targets` with keys `a, b`, or an inline composition of many below a parent with a composite key) are now found on all databases; the `changes` association compared only the first foreign key with the stored `entityKey` and returned no history
+- The `changes` of an entity keyed by an association to a target with several keys (e.g. `key target : Association to Targets` with keys `a, b`, or an inline composition of many below a parent with a composite key) are now found on all databases; the `changes` association compared only the first foreign key with the stored `entityKey` and returned no history. If a key of that target is an association itself (e.g. an inline composition nested in another inline composition), the model no longer fails to compile with `Unexpected operator '||' in structural comparison`
 
 ## Version 2.2.3 - 2026-10-09
 
