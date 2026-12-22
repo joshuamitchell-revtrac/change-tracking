@@ -207,6 +207,42 @@ entity LongTextTickets : cuid {
   category : Association to LongTextCategories @changelog: [category.descr];
 }
 
+// Composition-of-many chain whose composition entries take their objectIDs from
+// LargeString fields: of the parent (composition-field expression on `mids`, entity
+// objectID of LongTextMids for `leaves`) and of the mid for the ancestor entry of root.mids
+@changelog: [notes]
+entity LongTextRoots : cuid {
+  notes : LargeString;
+  @changelog: ('Mids of ' || notes)
+  mids  : Composition of many LongTextMids on mids.parent = $self;
+}
+
+@changelog: [notes]
+entity LongTextMids : cuid {
+  parent : Association to one LongTextRoots;
+  notes  : LargeString;
+  leaves : Composition of many LongTextLeaves on leaves.parent = $self;
+}
+
+entity LongTextLeaves : cuid {
+  parent : Association to one LongTextMids;
+  text   : String @changelog;
+}
+
+// Composition of one whose child takes its objectID from a LargeString field
+@changelog: [name]
+entity LongTextOneParents : cuid {
+  name : String;
+  @changelog
+  one  : Composition of one LongTextOnes;
+}
+
+@changelog: [descr]
+entity LongTextOnes : cuid {
+  descr : LargeString;
+  text  : String @changelog;
+}
+
 // Three-level composition-of-many chain for the nested deep-write skip test.
 // The leaf's service projection is annotated @changelog: false; a single deep
 // write (root -> mid[] -> leaf[]) must set the leaf skip var so no leaf rows are logged.

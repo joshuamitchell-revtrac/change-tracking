@@ -45,6 +45,11 @@ service VariantTesting {
 
   entity LongTextCategories as projection on my.LongTextCategories;
   entity LongTextTickets    as projection on my.LongTextTickets;
+  entity LongTextRoots      as projection on my.LongTextRoots;
+  entity LongTextMids       as projection on my.LongTextMids;
+  entity LongTextLeaves     as projection on my.LongTextLeaves;
+  entity LongTextOneParents as projection on my.LongTextOneParents;
+  entity LongTextOnes       as projection on my.LongTextOnes;
 
   // 3-level composition chain; leaf opts out of change tracking (see annotate below)
   entity SkipRoot as projection on my.SkipRoot;

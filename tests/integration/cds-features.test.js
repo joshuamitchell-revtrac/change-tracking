@@ -674,6 +674,51 @@ describe('CDS Features', () => {
       ]);
     });
 
+    it('truncates objectIDs of composition parents and ancestors larger than 5000 characters with ellipsis', async () => {
+      const { ChangeView } = (await cds.connect.to('VariantTesting')).entities;
+      const [rootID, midID, leafID] = [cds.utils.uuid(), cds.utils.uuid(), cds.utils.uuid()];
+      const names = { [rootID]: 'root', [midID]: 'mid', [leafID]: 'leaf' };
+      const runs = (s) => s && s.replace(/(.)\1{9,}/g, (run, char) => `${char}*${run.length}`);
+
+      // Composition entry of root.mids, objectID ('Mids of ' || notes) of the root
+      await POST(`/odata/v4/variant-testing/LongTextRoots`, { ID: rootID, notes: 'r'.repeat(6000), mids: [{ ID: midID, notes: 'm'.repeat(6000) }] });
+      // Composition entries of mid.leaves, objectID [notes] of the mid, and of its
+      // ancestor root.mids, objectID [notes] of the mid below it
+      await POST(`/odata/v4/variant-testing/LongTextLeaves`, { ID: leafID, parent_ID: midID, text: 'leaf' });
+
+      const changes = await SELECT.from(ChangeView).where({ entityKey: { in: Object.keys(names) } });
+      const summary = changes
+        .map((c) => ({ entity: c.entity, entityKey: names[c.entityKey], attribute: c.attribute, modification: c.modification, objectID: runs(c.objectID), valueChangedTo: c.valueChangedTo }))
+        .sort((a, b) => (`${a.entity} ${a.objectID}` < `${b.entity} ${b.objectID}` ? -1 : 1));
+      expect(summary).toEqual([
+        { entity: 'sap.change_tracking.LongTextLeaves', entityKey: 'leaf', attribute: 'text', modification: 'create', objectID: leafID, valueChangedTo: 'leaf' },
+        { entity: 'sap.change_tracking.LongTextMids', entityKey: 'mid', attribute: 'leaves', modification: 'update', objectID: 'm*4997...', valueChangedTo: null },
+        { entity: 'sap.change_tracking.LongTextRoots', entityKey: 'root', attribute: 'mids', modification: 'update', objectID: 'Mids of r*4989...', valueChangedTo: null },
+        { entity: 'sap.change_tracking.LongTextRoots', entityKey: 'root', attribute: 'mids', modification: 'update', objectID: 'm*4997...', valueChangedTo: null }
+      ]);
+    });
+
+    it('truncates objectIDs of composition-of-one children larger than 5000 characters with ellipsis', async () => {
+      const { ChangeView } = (await cds.connect.to('VariantTesting')).entities;
+      const [parentID, oneID] = [cds.utils.uuid(), cds.utils.uuid()];
+      const names = { [parentID]: 'parent', [oneID]: 'one' };
+      const runs = (s) => s && s.replace(/(.)\1{9,}/g, (run, char) => `${char}*${run.length}`);
+
+      await POST(`/odata/v4/variant-testing/LongTextOneParents`, { ID: parentID, name: 'Parent', one: { ID: oneID, descr: 'o'.repeat(6000), text: 'one' } });
+      // Removing the child logs the change of parent.one with the objectID [descr] of the child
+      await PATCH(`/odata/v4/variant-testing/LongTextOneParents(ID=${parentID})`, { one: null });
+
+      const changes = await SELECT.from(ChangeView).where({ entityKey: { in: Object.keys(names) } });
+      const summary = changes
+        .map((c) => ({ entity: c.entity, entityKey: names[c.entityKey], attribute: c.attribute, modification: c.modification, objectID: runs(c.objectID) }))
+        .sort((a, b) => (`${a.entity} ${a.attribute} ${a.modification}` < `${b.entity} ${b.attribute} ${b.modification}` ? -1 : 1));
+      expect(summary).toEqual([
+        { entity: 'sap.change_tracking.LongTextOneParents', entityKey: 'parent', attribute: 'one', modification: 'create', objectID: 'Parent' },
+        { entity: 'sap.change_tracking.LongTextOneParents', entityKey: 'parent', attribute: 'one', modification: 'update', objectID: 'o*4997...' },
+        { entity: 'sap.change_tracking.LongTextOnes', entityKey: 'one', attribute: 'text', modification: 'delete', objectID: 'o*4997...' }
+      ]);
+    });
+
     it('truncates strings larger than 5000 characters with ellipsis', async () => {
       const { ChangeView } = (await cds.connect.to('VariantTesting')).entities;
       const recordID = cds.utils.uuid();
