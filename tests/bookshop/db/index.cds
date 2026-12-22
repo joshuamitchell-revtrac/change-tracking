@@ -214,6 +214,30 @@ entity CompTitleNotes : cuid {
   text : String @changelog;
 }
 
+// Explicitly tracked elements named like compositions without @changelog of CompTitleCarts,
+// in one entity defined before and one defined after it: the explicit labels must win
+entity CompTitleExplicitBefore : cuid {
+  remarks : String @changelog @title: 'Explicit Remarks';
+}
+
+entity CompTitleCarts : cuid {
+  name    : String @changelog;
+  @title: 'Cart Remarks'
+  remarks : Composition of many {
+              key ID   : UUID;
+                  text : String;
+            };
+  @title: 'Cart Memos'
+  memos   : Composition of many {
+              key ID   : UUID;
+                  text : String;
+            };
+}
+
+entity CompTitleExplicitAfter : cuid {
+  memos : String @changelog @title: 'Explicit Memos';
+}
+
 // Three-level composition-of-many chain for the nested deep-write skip test.
 // The leaf's service projection is annotated @changelog: false; a single deep
 // write (root -> mid[] -> leaf[]) must set the leaf skip var so no leaf rows are logged.

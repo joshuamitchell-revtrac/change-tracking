@@ -617,4 +617,17 @@ describe('composition tracking', () => {
     const labels = Object.fromEntries(changes.map((c) => [c.attribute, c.attributeLabel]));
     expect(labels).toEqual({ compTitleItems: 'Root Items', compTitleNotes: 'Root Notes' });
   });
+
+  it('keeps the @title of a tracked element that shares its name with a composition without @changelog', async () => {
+    const { ChangeView } = (await cds.connect.to('VariantTesting')).entities;
+    const [beforeID, afterID] = [cds.utils.uuid(), cds.utils.uuid()];
+
+    // CompTitleCarts (defined between both entities) has compositions remarks and memos with other titles
+    await POST(`/odata/v4/variant-testing/CompTitleExplicitBefore`, { ID: beforeID, remarks: 'Before' });
+    await POST(`/odata/v4/variant-testing/CompTitleExplicitAfter`, { ID: afterID, memos: 'After' });
+
+    const changes = await SELECT.from(ChangeView).where`entityKey in ${[beforeID, afterID]}`;
+    const labels = Object.fromEntries(changes.map((c) => [c.attribute, c.attributeLabel]));
+    expect(labels).toEqual({ remarks: 'Explicit Remarks', memos: 'Explicit Memos' });
+  });
 });

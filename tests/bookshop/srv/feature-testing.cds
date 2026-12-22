@@ -46,6 +46,9 @@ service VariantTesting {
   entity CompTitleRoots as projection on my.CompTitleRoots;
   entity CompTitleItems as projection on my.CompTitleItems;
   entity CompTitleNotes as projection on my.CompTitleNotes;
+  entity CompTitleExplicitBefore as projection on my.CompTitleExplicitBefore;
+  entity CompTitleCarts as projection on my.CompTitleCarts;
+  entity CompTitleExplicitAfter as projection on my.CompTitleExplicitAfter;
 
   // 3-level composition chain; leaf opts out of change tracking (see annotate below)
   entity SkipRoot as projection on my.SkipRoot;
