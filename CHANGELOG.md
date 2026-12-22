@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/).
 
 ### Fixed
 - `cds build` no longer crashes with `Cannot read properties of undefined (reading 'projection')` for service projections on entities with parameters
+- Entities annotated with `@cds.persistence.skip` no longer get change-tracking triggers, which failed the deployment on all databases (e.g. `no such table` on SQLite)
 
 ## Version 2.2.3 - 2026-10-09
 
