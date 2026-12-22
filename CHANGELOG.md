@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/).
 
 ### Fixed
 - `cds build` no longer crashes with `Cannot read properties of undefined (reading 'projection')` for service projections on entities with parameters
+- `@changelog` expressions that are a single function call, cast or literal (e.g. `@changelog: (upper(name))`) no longer make the trigger generation fail with `path.split is not a function` on entities, associations and compositions, and are no longer ignored as labels of other elements (all databases)
 
 ## Version 2.2.3 - 2026-10-09
 
