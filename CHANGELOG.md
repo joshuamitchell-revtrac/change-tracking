@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/).
 
 ### Fixed
 - `cds build` no longer crashes with `Cannot read properties of undefined (reading 'projection')` for service projections on entities with parameters
-- Composition entries of compositions without `@changelog` show the `@title` or `@Common.Label` of the composition field instead of its technical name
+- Composition entries of compositions without `@changelog` show the `@title` or `@Common.Label` of the composition field instead of its technical name, unless an element tracked with `@changelog` in another entity has the same name and its own label
 
 ## Version 2.2.3 - 2026-10-09
 
