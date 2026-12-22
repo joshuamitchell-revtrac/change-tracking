@@ -302,6 +302,20 @@ describe('@changelog annotation interpretation', () => {
     expect(authorUpdateChangeInDb.valueDataType).toEqual('cds.Association'); // breaking chage, should be cds.String, cds.String based on the annotation (but also only for associations, not for normal values)
   });
 
+  it('skips a tracked to-one backlink association, which has no foreign key on the entity', async () => {
+    const [orderID, memoID] = [cds.utils.uuid(), cds.utils.uuid()];
+    // memo : Association to one BacklinkMemos on memo.order = $self @changelog: [memo.text]
+    await INSERT.into('sap.change_tracking.BacklinkOrders').entries({ ID: orderID, title: 'first' });
+    await INSERT.into('sap.change_tracking.BacklinkMemos').entries({ ID: memoID, order_ID: orderID, text: 'urgent' });
+    await UPDATE('sap.change_tracking.BacklinkOrders', orderID).with({ title: 'second' });
+
+    const changes = await SELECT.from('sap.changelog.Changes').where({ entity: 'sap.change_tracking.BacklinkOrders', entityKey: orderID }).columns('modification', 'attribute', 'valueChangedFrom', 'valueChangedTo').orderBy('modification');
+    expect(changes).toEqual([
+      { modification: 'create', attribute: 'title', valueChangedFrom: null, valueChangedTo: 'first' },
+      { modification: 'update', attribute: 'title', valueChangedFrom: 'first', valueChangedTo: 'second' }
+    ]);
+  });
+
   it('records data type and resolves display values for composition fields annotated with @changelog', async () => {
     const adminService = await cds.connect.to('AdminService');
     const { ChangeView } = adminService.entities;

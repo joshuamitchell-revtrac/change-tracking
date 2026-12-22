@@ -219,3 +219,14 @@ entity ProjectionScoped : cuid {
   publicField : String @changelog;
   secret      : String @changelog;
 }
+
+// A tracked to-one backlink association: the foreign key is on BacklinkMemos, not on BacklinkOrders
+entity BacklinkOrders : cuid {
+  title : String @changelog;
+  memo  : Association to one BacklinkMemos on memo.order = $self @changelog: [memo.text];
+}
+
+entity BacklinkMemos : cuid {
+  order : Association to BacklinkOrders;
+  text  : String;
+}
