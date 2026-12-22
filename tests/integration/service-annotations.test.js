@@ -162,7 +162,9 @@ describe('Service-specific tracking with @changelog: false', () => {
     expect(updateChanges.length).toEqual(0);
   });
 
-  // The Java test app sets the skip variables in its own handler (ChangeTrackingSkipHandler)
+  // The Java test app sets the skip variables in its own handler (ChangeTrackingSkipHandler).
+  // The failing write fails in the database service while it translates the query, before it sends SQL:
+  // a database error would abort the transaction on PostgreSQL, and the next write could not run at all.
   describe.skipIf(isJava)('after a failed write that skips change tracking', () => {
     const updates = async (entity, ID) => (await SELECT.from('sap.changelog.Changes').where({ entity, entityKey: ID, modification: 'update' })).map((c) => `${c.attribute}:${c.valueChangedFrom}->${c.valueChangedTo}`);
 
@@ -172,8 +174,8 @@ describe('Service-specific tracking with @changelog: false', () => {
 
       await cds.tx(async () => {
         const srv = await cds.connect.to('VariantTesting');
-        // Fails with a duplicate key; NotTrackedDifferentFieldTypes skips change tracking for the DB entity
-        await expect(srv.run(INSERT.into(srv.entities.NotTrackedDifferentFieldTypes).entries({ ID, title: 'duplicate' }))).rejects.toThrow();
+        // NotTrackedDifferentFieldTypes skips change tracking for the DB entity
+        await expect(srv.run(UPDATE(srv.entities.NotTrackedDifferentFieldTypes).set({ title: 'x' }).where({ noSuchElement: 1 }))).rejects.toThrow('noSuchElement');
         await UPDATE('sap.change_tracking.DifferentFieldTypes', ID).with({ title: 'second' });
       });
 
@@ -186,8 +188,8 @@ describe('Service-specific tracking with @changelog: false', () => {
 
       await cds.tx({ user: new cds.User.Privileged() }, async () => {
         const srv = await cds.connect.to('IncidentsAdminService');
-        // Fails with a duplicate key; IncidentsAdminService skips change tracking for the whole transaction
-        await expect(srv.run(INSERT.into(srv.entities.Incidents).entries({ ID, title: 'duplicate' }))).rejects.toThrow();
+        // IncidentsAdminService skips change tracking for the whole transaction
+        await expect(srv.run(UPDATE(srv.entities.Incidents).set({ title: 'x' }).where({ noSuchElement: 1 }))).rejects.toThrow('noSuchElement');
         await UPDATE('sap.capire.incidents.Incidents', ID).with({ date: '2025-01-02' });
       });
 
