@@ -230,3 +230,29 @@ entity BacklinkMemos : cuid {
   order : Association to BacklinkOrders;
   text  : String;
 }
+
+// Tracked to-one associations whose only local field is the key of KeyBacklinkOrders: the backlink in
+// foreign-key form (`memo`) and one to a target with an explicit foreign key field (`note`). Their value
+// would always be the order's own ID. `country` uses a non-key local field and stays tracked.
+entity KeyBacklinkOrders : cuid {
+  title       : String @changelog;
+  memo        : Association to one KeyBacklinkMemos on memo.order.ID = ID @changelog: [memo.text];
+  note        : Association to one KeyBacklinkNotes on note.orderID = ID @changelog: [note.text];
+  countryCode : String;
+  country     : Association to one KeyBacklinkCountries on country.code = countryCode @changelog: [country.name];
+}
+
+entity KeyBacklinkMemos : cuid {
+  order : Association to KeyBacklinkOrders;
+  text  : String;
+}
+
+entity KeyBacklinkNotes : cuid {
+  orderID : UUID;
+  text    : String;
+}
+
+entity KeyBacklinkCountries {
+  key code : String;
+      name : String;
+}

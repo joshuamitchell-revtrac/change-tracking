@@ -316,6 +316,33 @@ describe('@changelog annotation interpretation', () => {
     ]);
   });
 
+  it("skips tracked to-one associations on the entity's own key, but tracks one on a non-key field", async () => {
+    const [orderID, memoID, noteID] = [cds.utils.uuid(), cds.utils.uuid(), cds.utils.uuid()];
+    const [de, fr] = [`DE-${cds.utils.uuid()}`, `FR-${cds.utils.uuid()}`];
+    await INSERT.into('sap.change_tracking.KeyBacklinkCountries').entries([
+      { code: de, name: 'Germany' },
+      { code: fr, name: 'France' }
+    ]);
+    // memo : Association to one KeyBacklinkMemos on memo.order.ID = ID @changelog: [memo.text]
+    // note : Association to one KeyBacklinkNotes on note.orderID = ID @changelog: [note.text]
+    // country : Association to one KeyBacklinkCountries on country.code = countryCode @changelog: [country.name]
+    await INSERT.into('sap.change_tracking.KeyBacklinkOrders').entries({ ID: orderID, title: 'first', countryCode: de });
+    await INSERT.into('sap.change_tracking.KeyBacklinkMemos').entries({ ID: memoID, order_ID: orderID, text: 'urgent' });
+    await INSERT.into('sap.change_tracking.KeyBacklinkNotes').entries({ ID: noteID, orderID, text: 'call back' });
+    await UPDATE('sap.change_tracking.KeyBacklinkOrders', orderID).with({ title: 'second', countryCode: fr });
+
+    const changes = await SELECT.from('sap.changelog.Changes')
+      .where({ entity: 'sap.change_tracking.KeyBacklinkOrders', entityKey: orderID })
+      .columns('modification', 'attribute', 'valueChangedFrom', 'valueChangedTo', 'valueChangedFromLabel', 'valueChangedToLabel')
+      .orderBy('modification', 'attribute');
+    expect(changes).toEqual([
+      { modification: 'create', attribute: 'country', valueChangedFrom: null, valueChangedTo: de, valueChangedFromLabel: null, valueChangedToLabel: 'Germany' },
+      { modification: 'create', attribute: 'title', valueChangedFrom: null, valueChangedTo: 'first', valueChangedFromLabel: null, valueChangedToLabel: null },
+      { modification: 'update', attribute: 'country', valueChangedFrom: de, valueChangedTo: fr, valueChangedFromLabel: 'Germany', valueChangedToLabel: 'France' },
+      { modification: 'update', attribute: 'title', valueChangedFrom: 'first', valueChangedTo: 'second', valueChangedFromLabel: null, valueChangedToLabel: null }
+    ]);
+  });
+
   it('records data type and resolves display values for composition fields annotated with @changelog', async () => {
     const adminService = await cds.connect.to('AdminService');
     const { ChangeView } = adminService.entities;
