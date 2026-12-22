@@ -965,5 +965,39 @@ describe('@changelog annotation interpretation', () => {
         ])
       );
     });
+
+    it('falls back to the base entity when a localized part of a multi-field label is not translated', async () => {
+      // DynamicLocalizationScenarios.status1 @changelog: [status1.descr, status1.code], descr is localized.
+      // The German texts row of `untranslated` has no descr, so its label comes from the base entity.
+      const [untranslated, translated] = [`T${cds.utils.uuid().slice(0, 8)}`, `T${cds.utils.uuid().slice(0, 8)}`];
+      await INSERT.into('sap.capire.incidents.Status').entries([
+        { code: untranslated, name: 'Untranslated', descr: 'Base description' },
+        { code: translated, name: 'Translated', descr: 'Base description' }
+      ]);
+      await INSERT.into('sap.capire.incidents.Status.texts').entries([
+        { code: untranslated, locale: 'de', name: 'Unübersetzt', descr: null },
+        { code: translated, locale: 'de', name: 'Übersetzt', descr: 'Beschreibung' }
+      ]);
+
+      // Written through OData, so the triggers see the request locale on all databases
+      const scenarioID = cds.utils.uuid();
+      await POST(`/odata/v4/localization/DynamicLocalizationScenarios?sap-locale=de`, { ID: scenarioID, status1_code: untranslated });
+      await PATCH(`/odata/v4/localization/DynamicLocalizationScenarios(ID=${scenarioID})?sap-locale=de`, { status1_code: translated });
+
+      const changes = await valueChanges('sap.capire.incidents.DynamicLocalizationScenarios', scenarioID, 'status1');
+      expect(changes).toHaveLength(2);
+      expect(changes).toEqual(
+        expect.arrayContaining([
+          { modification: 'create', valueChangedFrom: null, valueChangedFromLabel: null, valueChangedTo: untranslated, valueChangedToLabel: `Base description, ${untranslated}` },
+          {
+            modification: 'update',
+            valueChangedFrom: untranslated,
+            valueChangedFromLabel: `Base description, ${untranslated}`,
+            valueChangedTo: translated,
+            valueChangedToLabel: `Beschreibung, ${translated}`
+          }
+        ])
+      );
+    });
   });
 });
