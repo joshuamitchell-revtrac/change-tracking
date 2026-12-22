@@ -601,4 +601,23 @@ describe('composition tracking', () => {
       parent_ID: compositionEntry.ID
     });
   });
+
+  it("uses the parent's objectID for composition of one entries when the child has no entity-level @changelog", async () => {
+    const parentID = cds.utils.uuid();
+    const childID = cds.utils.uuid();
+    const compositionEntry = (transactionID) => SELECT.one.from('sap.changelog.Changes').where({ entity: 'sap.change_tracking.CompOneFallbackParent', entityKey: parentID, attribute: 'child', transactionID });
+    const validOnChange = (modification) => SELECT.one.from('sap.changelog.Changes').where({ entity: 'sap.change_tracking.CompOneFallbackChild', entityKey: childID, attribute: 'validOn', modification });
+
+    await POST(`/odata/v4/variant-testing/CompOneFallbackParent`, { ID: parentID, name: 'Shakespeare', child: { ID: childID, validOn: '2024-01-01' } });
+
+    await PATCH(`/odata/v4/variant-testing/CompOneFallbackChild(ID=${childID})`, { validOn: '2024-02-02' });
+    const updateChange = await validOnChange('update');
+    expect(updateChange).toMatchObject({ valueChangedFrom: '2024-01-01', valueChangedTo: '2024-02-02' });
+    expect(await compositionEntry(updateChange.transactionID)).toMatchObject({ ID: updateChange.parent_ID, modification: 'update', valueDataType: 'cds.Composition', objectID: 'Shakespeare' });
+
+    await DELETE(`/odata/v4/variant-testing/CompOneFallbackParent(ID=${parentID})/child`);
+    const deleteChange = await validOnChange('delete');
+    expect(deleteChange).toMatchObject({ valueChangedFrom: '2024-02-02', valueChangedTo: null });
+    expect(await compositionEntry(deleteChange.transactionID)).toMatchObject({ ID: deleteChange.parent_ID, modification: 'update', valueDataType: 'cds.Composition', objectID: 'Shakespeare' });
+  });
 });

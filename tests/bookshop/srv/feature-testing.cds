@@ -22,6 +22,9 @@ service VariantTesting {
 
   entity ObjectIdFallbackParent as projection on my.ObjectIdFallbackParent;
 
+  entity CompOneFallbackParent as projection on my.CompOneFallbackParent;
+  entity CompOneFallbackChild  as projection on my.CompOneFallbackChild;
+
   entity ChangeView as projection on change.ChangeView;
 
   @changelog: false

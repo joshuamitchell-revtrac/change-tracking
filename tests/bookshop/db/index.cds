@@ -138,6 +138,17 @@ entity ObjectIdFallbackChild : cuid {
   name     : String @changelog;
 }
 
+// Composition of one whose child has no entity-level @changelog: its composition entries show the parent's objectID
+@changelog: [name]
+entity CompOneFallbackParent : cuid {
+  name  : String @changelog;
+  child : Composition of one CompOneFallbackChild;
+}
+
+entity CompOneFallbackChild : cuid {
+  validOn : Date @changelog;
+}
+
 @cds.persistence.skip
 entity NonExistentTable : cuid {
       name : String;
