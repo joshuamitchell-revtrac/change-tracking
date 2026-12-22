@@ -206,6 +206,45 @@ describe.skipIf(skipRegen)('Configuration Options', () => {
     expect(changes.length).toEqual(1);
   });
 
+  it('removes the change history of a deleted record when disableDeleteTracking is enabled', async () => {
+    cds.env.requires['change-tracking'].disableDeleteTracking = true;
+    await regenerateTriggers('sap.change_tracking.Level2Sample');
+    const { Level2Sample } = (await cds.connect.to('VariantTesting')).entities;
+    const ID = cds.utils.uuid();
+    const history = () => SELECT.from('sap.changelog.Changes').where({ entity: 'sap.change_tracking.Level2Sample', entityKey: ID });
+
+    await INSERT.into(Level2Sample).entries({ ID, title: 'ABC' });
+    await UPDATE(Level2Sample).where({ ID }).with({ title: 'DEF' });
+    const before = await history();
+    await cds.delete(Level2Sample).where({ ID });
+    const after = await history();
+
+    cds.env.requires['change-tracking'].disableDeleteTracking = false;
+    await regenerateTriggers('sap.change_tracking.Level2Sample');
+
+    expect(before.map((c) => `${c.modification}:${c.valueChangedTo}`).sort()).toEqual(['create:ABC', 'update:DEF']);
+    // preserveDeletes is false: the history goes with the record, only the delete itself is not logged
+    expect(after).toEqual([]);
+  });
+
+  it('keeps the change history of a deleted record when disableDeleteTracking and preserveDeletes are enabled', async () => {
+    cds.env.requires['change-tracking'].disableDeleteTracking = true;
+    cds.env.requires['change-tracking'].preserveDeletes = true;
+    await regenerateTriggers('sap.change_tracking.Level2Sample');
+    const { Level2Sample } = (await cds.connect.to('VariantTesting')).entities;
+    const ID = cds.utils.uuid();
+
+    await INSERT.into(Level2Sample).entries({ ID, title: 'ABC' });
+    await cds.delete(Level2Sample).where({ ID });
+    const after = await SELECT.from('sap.changelog.Changes').where({ entity: 'sap.change_tracking.Level2Sample', entityKey: ID });
+
+    cds.env.requires['change-tracking'].disableDeleteTracking = false;
+    cds.env.requires['change-tracking'].preserveDeletes = false;
+    await regenerateTriggers('sap.change_tracking.Level2Sample');
+
+    expect(after.map((c) => `${c.modification}:${c.attribute}:${c.valueChangedTo}`)).toEqual(['create:title:ABC']);
+  });
+
   it('maxDisplayHierarchyDepth controls auto-discovery of composition targets', async () => {
     const originalDepth = cds.env.requires['change-tracking'].maxDisplayHierarchyDepth;
 
