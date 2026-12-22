@@ -28,6 +28,9 @@ service AdminService {
     };
 
   entity Customers                    as projection on my.Customers;
+
+  @requires: 'admin'
+  entity AuthNavSecrets               as projection on my.AuthNavSecrets;
 }
 
 annotate AdminService.Authors with {

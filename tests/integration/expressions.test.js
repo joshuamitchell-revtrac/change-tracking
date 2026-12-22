@@ -396,14 +396,15 @@ describe('Expression-based @changelog annotations', () => {
 });
 
 describe('ChangeView access restrictions', () => {
-  // CAP Java doesn't enforce `@Capabilities.ReadRestrictions.Readable: false`
-  it.skipIf(isJava)('rejects direct read of ChangeView from service root with 405', async () => {
-    try {
-      await GET(`/odata/v4/admin/ChangeView`);
-      expect('request').toBe('should have failed');
-    } catch (error) {
-      expect(error.response.status).toBe(405);
-    }
+  it('rejects direct read of ChangeView from service root', async () => {
+    const ID = cds.utils.uuid();
+    await POST(`/odata/v4/admin/BookStores`, { ID, name: 'Direct Read Store' });
+    await POST(`/odata/v4/admin/BookStores(ID=${ID},IsActiveEntity=false)/AdminService.draftActivate`, {});
+
+    const response = await GET(`/odata/v4/admin/ChangeView?$filter=entityKey eq '${ID}'`).catch((error) => error.response);
+    // Node rejects the method on the auto-exposed entity (405), CAP Java finds no entity to authorize the request against (403)
+    expect(response.status).toBe(isJava ? 403 : 405);
+    expect(response.data.value).toBeUndefined();
   });
 
   it('allows direct read of ChangeView when explicitly exposed in the service', async () => {
@@ -420,6 +421,29 @@ describe('ChangeView access restrictions', () => {
     const response = await GET(`/odata/v4/admin/BookStores(ID=${bookStore.ID},IsActiveEntity=true)/changes`);
     expect(response.status).toBe(200);
     expect(response.data.value.length).toBeGreaterThan(0);
+  });
+
+  it('authorizes reading changes via navigation against the source entity', async () => {
+    const bob = { auth: { username: 'bob', password: '' } }; // support role only, AuthNavSecrets requires admin
+    const ID = cds.utils.uuid();
+    await POST(`/odata/v4/admin/AuthNavSecrets`, { ID, pin: '1234' });
+
+    const { data } = await GET(`/odata/v4/admin/AuthNavSecrets(ID=${ID})/changes?$select=attribute,valueChangedTo`);
+    expect(data.value.map(({ attribute, valueChangedTo }) => ({ attribute, valueChangedTo }))).toEqual([{ attribute: 'pin', valueChangedTo: '1234' }]);
+
+    const response = await GET(`/odata/v4/admin/AuthNavSecrets(ID=${ID})/changes`, bob).catch((error) => error.response);
+    expect(response.status).toBe(403);
+    expect(response.data.value).toBeUndefined();
+  });
+
+  it('allows reading changes via $expand', async () => {
+    const ID = cds.utils.uuid();
+    await POST(`/odata/v4/admin/BookStores`, { ID, name: 'Expand Test Store' });
+    await POST(`/odata/v4/admin/BookStores(ID=${ID},IsActiveEntity=false)/AdminService.draftActivate`, {});
+
+    const { status, data } = await GET(`/odata/v4/admin/BookStores(ID=${ID},IsActiveEntity=true)?$expand=changes($select=attribute,modification,valueChangedTo)`);
+    expect(status).toBe(200);
+    expect(data.changes.filter((c) => c.attribute === 'name').map(({ modification, valueChangedTo }) => ({ modification, valueChangedTo }))).toEqual([{ modification: 'create', valueChangedTo: 'Expand Test Store' }]);
   });
 
   // ProjectionScopedFull (admin) exposes `secret`; ProjectionScopedNarrow (support) excludes it.

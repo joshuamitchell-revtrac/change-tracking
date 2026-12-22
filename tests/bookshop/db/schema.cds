@@ -216,3 +216,8 @@ entity Children : managed {
   @changelog
   key two : Association to one SecondEntity;
 }
+
+// Change-tracked entity that only admins may read, to test the authorization of its changes navigation
+entity AuthNavSecrets : cuid {
+  pin : String @changelog;
+}
