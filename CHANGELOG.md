@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/).
 
 ### Fixed
 - `cds build` no longer crashes with `Cannot read properties of undefined (reading 'projection')` for service projections on entities with parameters
+- A service whose name is a prefix of another service name (e.g. `Shop` and `ShopAdmin`) no longer fails to compile with `Expected target … of specified element "parent" to be the same as the inferred element's target`, and its `ChangeView` no longer gets the dynamic localization of the other service's entities
 
 ## Version 2.2.3 - 2026-10-09
 
