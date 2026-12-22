@@ -219,3 +219,23 @@ entity ProjectionScoped : cuid {
   publicField : String @changelog;
   secret      : String @changelog;
 }
+
+// @changelog expressions consisting of a single token (a function call, a cast or a literal)
+// compile to { "=": true, func | ref + cast | val } without an `xpr`.
+entity SingleTokenExprAuthors : cuid {
+  name : String;
+}
+
+@changelog: (upper(title))
+entity SingleTokenExprBooks : cuid {
+  title    : String  @changelog: (lower(title));
+  author   : Association to SingleTokenExprAuthors @changelog: (upper(author.name));
+  chapters : Composition of many SingleTokenExprChapters on chapters.book = $self @changelog: (upper(title));
+}
+
+@changelog: (cast(number as String))
+entity SingleTokenExprChapters : cuid {
+  book   : Association to one SingleTokenExprBooks;
+  number : Integer @changelog;
+  note   : String  @changelog: ('n/a');
+}
