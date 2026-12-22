@@ -43,6 +43,10 @@ service VariantTesting {
 
   entity EmployeesFuncExpr as projection on my.EmployeesFuncExpr;
 
+  entity CompTitleRoots as projection on my.CompTitleRoots;
+  entity CompTitleItems as projection on my.CompTitleItems;
+  entity CompTitleNotes as projection on my.CompTitleNotes;
+
   // 3-level composition chain; leaf opts out of change tracking (see annotate below)
   entity SkipRoot as projection on my.SkipRoot;
   entity SkipMid  as projection on my.SkipMid;

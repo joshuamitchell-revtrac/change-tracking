@@ -194,6 +194,26 @@ entity EmployeesFuncExpr : Employees {
   manager : Association to EmployeesFuncExpr;
 }
 
+// Compositions without @changelog are tracked too: the composition entries must
+// show the @title / @Common.Label of the composition field
+entity CompTitleRoots : cuid {
+  name           : String @changelog;
+  @title: 'Root Items'
+  compTitleItems : Composition of many CompTitleItems on compTitleItems.root = $self;
+  @Common.Label: 'Root Notes'
+  compTitleNotes : Composition of many CompTitleNotes on compTitleNotes.root = $self;
+}
+
+entity CompTitleItems : cuid {
+  root : Association to one CompTitleRoots;
+  text : String @changelog;
+}
+
+entity CompTitleNotes : cuid {
+  root : Association to one CompTitleRoots;
+  text : String @changelog;
+}
+
 // Three-level composition-of-many chain for the nested deep-write skip test.
 // The leaf's service projection is annotated @changelog: false; a single deep
 // write (root -> mid[] -> leaf[]) must set the leaf skip var so no leaf rows are logged.

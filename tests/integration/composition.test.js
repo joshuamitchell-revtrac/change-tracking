@@ -601,4 +601,20 @@ describe('composition tracking', () => {
       parent_ID: compositionEntry.ID
     });
   });
+
+  it('labels composition entries with the @title or @Common.Label of a composition field without @changelog', async () => {
+    const { ChangeView } = (await cds.connect.to('VariantTesting')).entities;
+    const rootID = cds.utils.uuid();
+
+    await POST(`/odata/v4/variant-testing/CompTitleRoots`, {
+      ID: rootID,
+      name: 'Root',
+      compTitleItems: [{ text: 'Item' }],
+      compTitleNotes: [{ text: 'Note' }]
+    });
+
+    const changes = await SELECT.from(ChangeView).where({ entity: 'sap.change_tracking.CompTitleRoots', entityKey: rootID, valueDataType: 'cds.Composition' });
+    const labels = Object.fromEntries(changes.map((c) => [c.attribute, c.attributeLabel]));
+    expect(labels).toEqual({ compTitleItems: 'Root Items', compTitleNotes: 'Root Notes' });
+  });
 });
