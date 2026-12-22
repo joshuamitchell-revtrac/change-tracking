@@ -232,3 +232,24 @@ entity AssocKeyItems {
   key pos    : Integer;
       note   : String @changelog;
 }
+
+// Keyed by an association to AssocKeyItems, whose own key `target` is an association
+// (foreign keys item_target_a, item_target_b, item_pos)
+entity AssocKeyNested {
+  key item : Association to AssocKeyItems;
+  key pos  : Integer;
+      note : String @changelog;
+}
+
+// Two-level inline composition: the key up_ of items.subs is an association to items,
+// whose own key up_ is an association to AssocKeyRoots
+entity AssocKeyRoots {
+  key ID    : Integer;
+      items : Composition of many {
+                key ID   : Integer;
+                    subs : Composition of many {
+                             key ID   : Integer;
+                                 note : String @changelog;
+                           };
+              };
+}

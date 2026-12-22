@@ -551,6 +551,52 @@ describe('CDS Features', () => {
     ]);
   });
 
+  it('reads the changes of an entity keyed by an association whose target is keyed by an association', async () => {
+    const [a, b, otherB] = [Math.floor(Math.random() * 1e9), cds.utils.uuid(), cds.utils.uuid()];
+    // key item : Association to AssocKeyItems (keys target -> AssocKeyTargets (a, b), pos); key pos
+    await INSERT.into('sap.change_tracking.AssocKeyNested').entries([
+      { item_target_a: a, item_target_b: b, item_pos: 3, pos: 1, note: 'mine' },
+      { item_target_a: a, item_target_b: b, item_pos: 3, pos: 2, note: 'other position' },
+      { item_target_a: a, item_target_b: b, item_pos: 4, pos: 1, note: 'other item' },
+      { item_target_a: a, item_target_b: otherB, item_pos: 3, pos: 1, note: 'other target' }
+    ]);
+
+    const {
+      data: { value: changes }
+    } = await GET(`/odata/v4/variant-testing/AssocKeyNested(item_target_a=${a},item_target_b='${b}',item_pos=3,pos=1)/changes`);
+    expect(changes.map(({ entityKey, attribute, modification, valueChangedTo }) => ({ entityKey, attribute, modification, valueChangedTo }))).toEqual([
+      { entityKey: `${String(a).length},${a};${b.length},${b};1,3;1,1`, attribute: 'note', modification: 'create', valueChangedTo: 'mine' }
+    ]);
+  });
+
+  it('reads the changes of a two-level inline composition', async () => {
+    const [root, otherRoot] = [Math.floor(Math.random() * 1e9), Math.floor(Math.random() * 1e9) + 1e9];
+    // AssocKeyRoots.items.subs is keyed by up_ (-> items, keyed by up_ -> AssocKeyRoots and ID) and ID
+    await INSERT.into('sap.change_tracking.AssocKeyRoots').entries([
+      {
+        ID: root,
+        items: [
+          {
+            ID: 1,
+            subs: [
+              { ID: 1, note: 'mine' },
+              { ID: 2, note: 'other sub' }
+            ]
+          },
+          { ID: 2, subs: [{ ID: 1, note: 'other item' }] }
+        ]
+      },
+      { ID: otherRoot, items: [{ ID: 1, subs: [{ ID: 1, note: 'other root' }] }] }
+    ]);
+
+    const {
+      data: { value: changes }
+    } = await GET(`/odata/v4/variant-testing/AssocKeyRoots(${root})/items(up__ID=${root},ID=1)/subs(up__up__ID=${root},up__ID=1,ID=1)/changes`);
+    expect(changes.map(({ entityKey, attribute, modification, valueChangedTo }) => ({ entityKey, attribute, modification, valueChangedTo }))).toEqual([
+      { entityKey: `${String(root).length},${root};1,1;1,1`, attribute: 'note', modification: 'create', valueChangedTo: 'mine' }
+    ]);
+  });
+
   describe('localization', () => {
     it('localizes change view entries correctly when queried without filter parameters', async () => {
       const variantTesting = await cds.connect.to('VariantTesting');

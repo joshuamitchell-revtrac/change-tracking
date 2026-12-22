@@ -38,6 +38,10 @@ service VariantTesting {
   // Keyed by an association to a target with two keys
   entity AssocKeyItems as projection on my.AssocKeyItems;
 
+  // Keyed by associations whose target keys are associations themselves
+  entity AssocKeyNested as projection on my.AssocKeyNested;
+  entity AssocKeyRoots as projection on my.AssocKeyRoots;
+
   entity Employees as projection on my.Employees;
 
   entity EmployeesExpr as projection on my.EmployeesExpr;
