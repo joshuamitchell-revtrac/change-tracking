@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/).
 
 ### Fixed
 - `cds build` no longer crashes with `Cannot read properties of undefined (reading 'projection')` for service projections on entities with parameters
+- `valueTimeZone` of the `ChangeView` is filled for elements annotated with `@Common.Timezone` also with `maxDisplayHierarchyDepth: 1`
 
 ## Version 2.2.3 - 2026-10-09
 
