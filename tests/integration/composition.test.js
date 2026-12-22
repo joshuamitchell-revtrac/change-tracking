@@ -644,4 +644,52 @@ describe('composition tracking', () => {
     await DELETE(`/odata/v4/variant-testing/ParentObjectIDItem(ID=${itemID})`);
     await expectLinkedToParent('delete', 'second', null);
   });
+
+  it.each([
+    { composition: 'ownerItems', child: 'ParentObjectIDOwnerItem', objectID: ({ ownerName }) => ownerName },
+    // The child's own `label` differs from the parent's and must not be used
+    { composition: 'multiItems', child: 'ParentObjectIDMultiItem', childData: { label: 'child label' }, objectID: ({ label, ownerName }) => `${label}, ${ownerName}` }
+  ])('records the composition objectID from parent paths for a composition of many ($composition)', async ({ composition, child, childData, objectID }) => {
+    const variantService = await cds.connect.to('VariantTesting');
+    const { ChangeView } = variantService.entities;
+
+    const parentKey = cds.utils.uuid();
+    const ownerID = cds.utils.uuid();
+    const label = `Parent ${parentKey.slice(0, 8)}`;
+    const ownerName = `Owner ${ownerID.slice(0, 8)}`;
+    const itemID = cds.utils.uuid();
+    await POST(`/odata/v4/variant-testing/ParentObjectIDOwner`, { ID: ownerID, name: ownerName });
+    await POST(`/odata/v4/variant-testing/ParentObjectIDParent`, { code: parentKey, label, owner_ID: ownerID });
+
+    const expectLinkedToParent = async (modification, valueChangedFrom, valueChangedTo) => {
+      const childChange = await SELECT.one.from(ChangeView).where({
+        entity: `sap.change_tracking.${child}`,
+        entityKey: itemID,
+        attribute: 'title',
+        modification
+      });
+      expect(childChange).toMatchObject({ valueChangedFrom, valueChangedTo });
+
+      const compositionEntries = await SELECT.from(ChangeView).where({
+        entity: 'sap.change_tracking.ParentObjectIDParent',
+        entityKey: parentKey,
+        attribute: composition,
+        valueDataType: 'cds.Composition',
+        transactionID: childChange.transactionID
+      });
+      expect(compositionEntries.length).toEqual(1);
+      expect(compositionEntries[0]).toMatchObject({ modification: 'update', parent_ID: null });
+      expect(compositionEntries[0].objectID).toEqual(objectID({ label, ownerName }));
+      expect(childChange.parent_ID).toEqual(compositionEntries[0].ID);
+    };
+
+    await POST(`/odata/v4/variant-testing/${child}`, { ID: itemID, parent_code: parentKey, title: 'first', ...childData });
+    await expectLinkedToParent('create', null, 'first');
+
+    await PATCH(`/odata/v4/variant-testing/${child}(ID=${itemID})`, { title: 'second' });
+    await expectLinkedToParent('update', 'first', 'second');
+
+    await DELETE(`/odata/v4/variant-testing/${child}(ID=${itemID})`);
+    await expectLinkedToParent('delete', 'second', null);
+  });
 });

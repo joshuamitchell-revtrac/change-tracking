@@ -58,6 +58,9 @@ service VariantTesting {
 
   entity ParentObjectIDParent as projection on my.ParentObjectIDParent;
   entity ParentObjectIDItem   as projection on my.ParentObjectIDItem;
+  entity ParentObjectIDOwner  as projection on my.ParentObjectIDOwner;
+  entity ParentObjectIDOwnerItem as projection on my.ParentObjectIDOwnerItem;
+  entity ParentObjectIDMultiItem as projection on my.ParentObjectIDMultiItem;
 
   // Test for DB-level view shadowing the composition parent mapping
   entity VersionWithAssignments as projection on my.VersionWithAssignments;

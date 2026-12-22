@@ -169,9 +169,22 @@ annotate bookshop.AuthorsWithLongerChangelog with @(changelog: [
 };
 
 annotate change_tracking.ParentObjectIDParent with {
-  items @changelog: [label];
+  items      @changelog: [label];
+  ownerItems @changelog: [owner.name];
+  multiItems @changelog: [
+    label,
+    owner.name
+  ];
 }
 
 annotate change_tracking.ParentObjectIDItem with {
+  title @changelog;
+}
+
+annotate change_tracking.ParentObjectIDOwnerItem with {
+  title @changelog;
+}
+
+annotate change_tracking.ParentObjectIDMultiItem with {
   title @changelog;
 }

@@ -222,13 +222,35 @@ entity ProjectionScoped : cuid {
 
 // Composition whose @changelog references an element of the parent (see change-logs.cds)
 entity ParentObjectIDParent {
-  key code  : String;
-      label : String;
-      items : Composition of many ParentObjectIDItem
-                on items.parent = $self;
+  key code       : String;
+      label      : String;
+      owner      : Association to one ParentObjectIDOwner;
+      items      : Composition of many ParentObjectIDItem
+                     on items.parent = $self;
+      ownerItems : Composition of many ParentObjectIDOwnerItem
+                     on ownerItems.parent = $self;
+      multiItems : Composition of many ParentObjectIDMultiItem
+                     on multiItems.parent = $self;
 }
 
 entity ParentObjectIDItem : cuid {
   parent : Association to one ParentObjectIDParent;
+  title  : String;
+}
+
+entity ParentObjectIDOwner {
+  key ID   : String;
+      name : String;
+}
+
+entity ParentObjectIDOwnerItem : cuid {
+  parent : Association to one ParentObjectIDParent;
+  title  : String;
+}
+
+// `label` shadows the parent's element of the same name: the composition objectID must come from the parent
+entity ParentObjectIDMultiItem : cuid {
+  parent : Association to one ParentObjectIDParent;
+  label  : String;
   title  : String;
 }
