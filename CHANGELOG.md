@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/).
 
 ### Fixed
 - `cds build` no longer crashes with `Cannot read properties of undefined (reading 'projection')` for service projections on entities with parameters
+- A write that skips change tracking and fails no longer leaves the skip session variables set, which switched off tracking for the rest of the transaction (and, on SAP HANA, for later transactions on the same pooled connection)
 
 ## Version 2.2.3 - 2026-10-09
 
