@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/).
 
 ### Fixed
 - `cds build` no longer crashes with `Cannot read properties of undefined (reading 'projection')` for service projections on entities with parameters
-- On SQLite, writing a child of a composition of many whose `@changelog` references parent elements (e.g. `@changelog: [name]`) no longer fails with `no such column`; the composition entry's objectID is read from the parent as on the other databases
+- On SQLite, a composition of many whose `@changelog` references parent elements no longer makes writes of its children fail with `no such column` (e.g. `@changelog: [name]`) or, with an association path (e.g. `[owner.name]`), the trigger generation at startup fail with `TypeError: Invalid value used as weak map key`; the composition entry's objectID is read from the parent as on the other databases
 
 ## Version 2.2.3 - 2026-10-09
 
