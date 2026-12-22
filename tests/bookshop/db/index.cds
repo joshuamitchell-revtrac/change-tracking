@@ -194,6 +194,19 @@ entity EmployeesFuncExpr : Employees {
   manager : Association to EmployeesFuncExpr;
 }
 
+// objectID and association label read from LargeString fields, which can be
+// longer than the 5000 characters of the objectID and label columns
+entity LongTextCategories : cuid {
+  descr : LargeString;
+}
+
+@changelog: [notes]
+entity LongTextTickets : cuid {
+  notes    : LargeString;
+  title    : String @changelog;
+  category : Association to LongTextCategories @changelog: [category.descr];
+}
+
 // Three-level composition-of-many chain for the nested deep-write skip test.
 // The leaf's service projection is annotated @changelog: false; a single deep
 // write (root -> mid[] -> leaf[]) must set the leaf skip var so no leaf rows are logged.

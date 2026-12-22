@@ -641,6 +641,39 @@ describe('CDS Features', () => {
   });
 
   describe('Large string truncation', () => {
+    it('truncates objectIDs and labels larger than 5000 characters with ellipsis', async () => {
+      const { ChangeView } = (await cds.connect.to('VariantTesting')).entities;
+      const longCategoryID = cds.utils.uuid();
+      const exactCategoryID = cds.utils.uuid();
+      const ticketID = cds.utils.uuid();
+      // Compare runs of a repeated character by length, e.g. 'n'.repeat(4997) + '...' -> 'n*4997...'
+      const runs = (s) => s && s.replace(/(.)\1{9,}/g, (run, char) => `${char}*${run.length}`);
+
+      await POST(`/odata/v4/variant-testing/LongTextCategories`, { ID: longCategoryID, descr: 'c'.repeat(6000) });
+      await POST(`/odata/v4/variant-testing/LongTextCategories`, { ID: exactCategoryID, descr: 'd'.repeat(5000) });
+      // objectID: [notes]; label of category: [category.descr]
+      await POST(`/odata/v4/variant-testing/LongTextTickets`, { ID: ticketID, notes: 'n'.repeat(6000), title: 'Ticket', category_ID: longCategoryID });
+      await PATCH(`/odata/v4/variant-testing/LongTextTickets(ID=${ticketID})`, { category_ID: exactCategoryID });
+
+      const changes = await SELECT.from(ChangeView).where({ entity: 'sap.change_tracking.LongTextTickets', entityKey: ticketID });
+      const summary = changes
+        .map((c) => ({
+          attribute: c.attribute,
+          modification: c.modification,
+          objectID: runs(c.objectID),
+          valueChangedFrom: c.valueChangedFrom,
+          valueChangedTo: c.valueChangedTo,
+          valueChangedFromLabel: runs(c.valueChangedFromLabel),
+          valueChangedToLabel: runs(c.valueChangedToLabel)
+        }))
+        .sort((a, b) => `${a.attribute}.${a.modification}`.localeCompare(`${b.attribute}.${b.modification}`));
+      expect(summary).toEqual([
+        { attribute: 'category', modification: 'create', objectID: 'n*4997...', valueChangedFrom: null, valueChangedTo: longCategoryID, valueChangedFromLabel: null, valueChangedToLabel: 'c*4997...' },
+        { attribute: 'category', modification: 'update', objectID: 'n*4997...', valueChangedFrom: longCategoryID, valueChangedTo: exactCategoryID, valueChangedFromLabel: 'c*4997...', valueChangedToLabel: 'd*5000' },
+        { attribute: 'title', modification: 'create', objectID: 'n*4997...', valueChangedFrom: null, valueChangedTo: 'Ticket', valueChangedFromLabel: null, valueChangedToLabel: 'Ticket' }
+      ]);
+    });
+
     it('truncates strings larger than 5000 characters with ellipsis', async () => {
       const { ChangeView } = (await cds.connect.to('VariantTesting')).entities;
       const recordID = cds.utils.uuid();
