@@ -213,6 +213,15 @@ entity SkipLeaf : cuid {
   note   : String @changelog;
 }
 
+// Recursive composition: with maxDisplayHierarchyDepth >= 4 the ancestor chain of a
+// node passes the same (entity, composition) pair on several levels.
+@changelog: [name]
+entity RecursiveNode : cuid {
+  name     : String @changelog;
+  parent   : Association to one RecursiveNode;
+  children : Composition of many RecursiveNode on children.parent = $self;
+}
+
 // a full projection and a narrow one that excludes `secret`. Used to check whether
 // /changes on the narrow projection leaks changelog rows for the hidden field.
 entity ProjectionScoped : cuid {

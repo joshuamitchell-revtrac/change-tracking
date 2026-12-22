@@ -49,6 +49,9 @@ service VariantTesting {
   @changelog: false
   entity SkipLeaf as projection on my.SkipLeaf;
 
+  // Recursive composition (node -> children -> node ...)
+  entity RecursiveNode as projection on my.RecursiveNode;
+
   // Full projection exposes both tracked fields, restricted to admin.
   @restrict: [{ grant: '*', to: 'admin' }]
   entity ProjectionScopedFull as projection on my.ProjectionScoped;

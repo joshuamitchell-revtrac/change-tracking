@@ -263,6 +263,45 @@ describe('change log generation', () => {
     });
   });
 
+  describe('recursive composition (RecursiveNode -> children -> RecursiveNode)', () => {
+    it('links changes through maxDisplayHierarchyDepth levels of the same composition when updating a deep node', async () => {
+      const { ChangeView } = (await cds.connect.to('AdminService')).entities;
+
+      // Chain of 5 nodes; the bookshop sets maxDisplayHierarchyDepth to 4, so the ancestor
+      // chain of node 5 passes RecursiveNode.children on several levels
+      const ids = [1, 2, 3, 4, 5].map(() => cds.utils.uuid());
+      const node = (i) => ({ ID: ids[i], name: `Node ${i + 1}`, ...(i + 1 < ids.length && { children: [node(i + 1)] }) });
+      await POST(`/odata/v4/variant-testing/RecursiveNode`, node(0));
+
+      const changesBefore = await SELECT.from(ChangeView).where`entityKey in ${ids}`;
+      expect(changesBefore.length).toBeGreaterThan(0);
+      const transactionID = changesBefore[0].transactionID;
+
+      await PATCH(`/odata/v4/variant-testing/RecursiveNode(ID=${ids[4]})`, { name: 'Node 5 updated' });
+
+      const changes = await SELECT.from(ChangeView).where`entityKey in ${ids} and transactionID != ${transactionID}`;
+      expect(changes.length).toEqual(4);
+
+      const compositionEntry = (i) => changes.find((c) => c.entityKey === ids[i] && c.attribute === 'children');
+      const node2Change = compositionEntry(1);
+      expect(node2Change).toMatchObject({ entity: 'sap.change_tracking.RecursiveNode', modification: 'update', valueDataType: 'cds.Composition', parent_ID: null });
+      const node3Change = compositionEntry(2);
+      expect(node3Change).toMatchObject({ entity: 'sap.change_tracking.RecursiveNode', modification: 'update', valueDataType: 'cds.Composition', parent_ID: node2Change.ID });
+      const node4Change = compositionEntry(3);
+      expect(node4Change).toMatchObject({ entity: 'sap.change_tracking.RecursiveNode', modification: 'update', valueDataType: 'cds.Composition', parent_ID: node3Change.ID });
+
+      const node5Change = changes.find((c) => c.entityKey === ids[4]);
+      expect(node5Change).toMatchObject({
+        entity: 'sap.change_tracking.RecursiveNode',
+        attribute: 'name',
+        modification: 'update',
+        parent_ID: node4Change.ID,
+        valueChangedFrom: 'Node 5',
+        valueChangedTo: 'Node 5 updated'
+      });
+    });
+  });
+
   it('tracks changes when custom actions modify entities in the composition hierarchy', async () => {
     const adminService = await cds.connect.to('AdminService');
     const { ChangeView } = adminService.entities;
