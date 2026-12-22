@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/).
 
 ### Fixed
 - `cds build` no longer crashes with `Cannot read properties of undefined (reading 'projection')` for service projections on entities with parameters
+- Tracked associations with aliased foreign keys (e.g. `customer : Association to Customers { ID as cid }`) are now logged from their foreign key column `customer_cid`, with path and expression labels, instead of the triggers reading a non-existent `customer_ID` column, which made every write to the entity fail on SQLite, Postgres, HANA and H2
 
 ## Version 2.2.3 - 2026-10-09
 
