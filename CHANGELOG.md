@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/).
 
 ### Fixed
 - `cds build` no longer crashes with `Cannot read properties of undefined (reading 'projection')` for service projections on entities with parameters
+- Delete entries keep the parts of their objectID that come from association paths and `@Core.Computed` elements (e.g. `createdBy`) on all databases, and from expressions on H2, instead of losing them because the deleted row can no longer be read
 
 ## Version 2.2.3 - 2026-10-09
 
