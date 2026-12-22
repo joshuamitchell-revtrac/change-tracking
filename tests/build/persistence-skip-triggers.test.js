@@ -70,4 +70,38 @@ describe('@cds.persistence.skip entities', () => {
 
     expect(entitiesWithTriggers).toEqual(['skip_test.Parents']);
   });
+
+  // A table composed by a skipped entity has no parent row to link its changes to: its triggers must not read the
+  // parent's missing table (e.g. `no such table` on every insert on SQLite)
+  const skippedParentCsn = cds.compile(`
+    namespace skip_test;
+
+    @cds.persistence.skip
+    @changelog: [name]
+    entity SkippedParents {
+      key ID   : Integer;
+          name : String;
+          kids : Composition of many Kids on kids.parent = $self;
+    }
+
+    entity Kids {
+      key ID     : Integer;
+          parent : Association to SkippedParents;
+          note   : String @changelog;
+    }
+  `);
+
+  it.each(Object.keys(generators))('do not link the changes of the tables they compose on %s', (db) => {
+    const { runtimeCSN, hierarchy, entities } = prepareCSNForTriggers(skippedParentCsn);
+    const generator = generators[db]();
+    const triggersByEntity = {};
+    generateTriggersForEntities(runtimeCSN, hierarchy, entities, (model, entity, ...args) => {
+      const triggers = generator(model, entity, ...args);
+      if ([].concat(triggers ?? []).length) triggersByEntity[entity.name] = JSON.stringify(triggers);
+      return triggers;
+    });
+
+    expect(Object.keys(triggersByEntity)).toEqual(['skip_test.Kids']);
+    expect(triggersByEntity['skip_test.Kids']).not.toMatch(/skip_test[._]SkippedParents/i);
+  });
 });
