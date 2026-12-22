@@ -219,3 +219,16 @@ entity ProjectionScoped : cuid {
   publicField : String @changelog;
   secret      : String @changelog;
 }
+
+// Entity keyed by an association to a target with two keys (foreign keys target_a, target_b)
+entity AssocKeyTargets {
+  key a    : Integer;
+  key b    : String;
+      name : String;
+}
+
+entity AssocKeyItems {
+  key target : Association to AssocKeyTargets;
+  key pos    : Integer;
+      note   : String @changelog;
+}

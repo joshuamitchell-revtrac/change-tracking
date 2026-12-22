@@ -35,6 +35,9 @@ service VariantTesting {
 
   entity CustomTypeKeyTable as projection on my.CustomTypeKeyTable;
 
+  // Keyed by an association to a target with two keys
+  entity AssocKeyItems as projection on my.AssocKeyItems;
+
   entity Employees as projection on my.Employees;
 
   entity EmployeesExpr as projection on my.EmployeesExpr;

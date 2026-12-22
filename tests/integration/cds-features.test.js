@@ -534,6 +534,23 @@ describe('CDS Features', () => {
     expect(parseFloat(numberLog.valueChangedTo)).toBe(1);
   });
 
+  it('reads the changes of an entity keyed by an association to a target with several keys', async () => {
+    const [a, b, otherB] = [Math.floor(Math.random() * 1e9), cds.utils.uuid(), cds.utils.uuid()];
+    // key target : Association to AssocKeyTargets (keys a, b); key pos
+    await INSERT.into('sap.change_tracking.AssocKeyItems').entries([
+      { target_a: a, target_b: b, pos: 3, note: 'mine' },
+      { target_a: a, target_b: b, pos: 4, note: 'other position' },
+      { target_a: a, target_b: otherB, pos: 3, note: 'other target' }
+    ]);
+
+    const {
+      data: { value: changes }
+    } = await GET(`/odata/v4/variant-testing/AssocKeyItems(target_a=${a},target_b='${b}',pos=3)/changes`);
+    expect(changes.map(({ entityKey, attribute, modification, valueChangedTo }) => ({ entityKey, attribute, modification, valueChangedTo }))).toEqual([
+      { entityKey: `${String(a).length},${a};${b.length},${b};1,3`, attribute: 'note', modification: 'create', valueChangedTo: 'mine' }
+    ]);
+  });
+
   describe('localization', () => {
     it('localizes change view entries correctly when queried without filter parameters', async () => {
       const variantTesting = await cds.connect.to('VariantTesting');
