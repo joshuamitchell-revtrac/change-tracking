@@ -127,3 +127,21 @@ describe.each([
     expect(step1).toMatch(/grp\.PARENT_ENTITYKEY,\s+case when \(\(SELECT "\$S"\."name" FROM "quoted\.names\.Stores" as "\$S" WHERE "\$S"\."ID" = grp\.PARENT_ENTITYKEY\)\) is null then /);
   });
 });
+
+describe('HANA SQL of several models in one process with cds.sql.names: quoted', () => {
+  // @cap-js/db-service binds the table name lookup of the CQN2SQL class to the model of the instance
+  // constructed last, so SQL rendered for a model must not depend on which model was rendered before
+  test('joins use the generated table names of the model the SQL is rendered for', () => {
+    const { toSQL } = require('../../lib/hana/sql-expressions.js');
+    const compile = (source) => cds.compile.for.nodejs(cds.compile(source));
+    const orders = compile('namespace x; entity Orders { key ID : Integer; items : Composition of many { key pos : Integer; title : String; } }');
+    const other = compile('namespace y; entity Other { key ID : Integer; }');
+    const itemTitles = () => SELECT.from('x.Orders').columns('items.title').where({ ID: 1 });
+
+    // the table of x.Orders.items is "x.Orders_items"
+    const expected = 'SELECT "items"."title" as "items_title" FROM "x.Orders" as "$O" left JOIN "x.Orders_items" as "items" ON "items"."up__ID" = "$O"."ID" WHERE "$O"."ID" = 1';
+    expect(toSQL(itemTitles(), orders)).toBe(expected);
+    toSQL(SELECT.from('y.Other').columns('ID'), other);
+    expect(toSQL(itemTitles(), orders)).toBe(expected);
+  });
+});
