@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/).
 
 ### Fixed
 - `cds build` no longer crashes with `Cannot read properties of undefined (reading 'projection')` for service projections on entities with parameters
+- Side effects of actions on composition children refresh the `changes` of the parent via the backlink (e.g. `orderItem/changes`) instead of the invalid path `null/changes`, and are omitted if the parent has no `changes`
 
 ## Version 2.2.3 - 2026-10-09
 
