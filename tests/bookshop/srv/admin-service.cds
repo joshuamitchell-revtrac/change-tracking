@@ -27,6 +27,13 @@ service AdminService {
       action activate();
     };
 
+  entity SideEffectParents            as projection on my.SideEffectParents;
+
+  entity SideEffectItems              as projection on my.SideEffectItems
+    actions {
+      action markSideEffectItem();
+    };
+
   entity Customers                    as projection on my.Customers;
 }
 

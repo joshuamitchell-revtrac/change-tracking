@@ -190,6 +190,17 @@ entity OrderItemNote : cuid {
   ActivationStatus : Association to one ActivationStatusCode;
 }
 
+// Change-tracked composition child with an action, whose parent is not change-tracked (side effects test)
+entity SideEffectParents : cuid {
+  items : Composition of many SideEffectItems
+            on items.parent = $self;
+}
+
+entity SideEffectItems : cuid {
+  parent : Association to one SideEffectParents;
+  title  : String @changelog;
+}
+
 entity City : cuid {
   name    : String;
   country : Association to one Country;

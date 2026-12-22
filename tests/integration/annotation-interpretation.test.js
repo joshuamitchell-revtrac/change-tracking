@@ -710,6 +710,27 @@ describe('@changelog annotation interpretation', () => {
     });
   });
 
+  describe('side effects of bound actions', () => {
+    const sideEffectPaths = (metadata, target) => {
+      const annotations = metadata.match(new RegExp(`<Annotations Target="${target.replace(/[.()]/g, '\\$&')}">([\\s\\S]*?)</Annotations>`))?.[1] ?? '';
+      return [...annotations.matchAll(/<NavigationPropertyPath>([^<]*)<\/NavigationPropertyPath>/g)].map((m) => m[1]);
+    };
+
+    it('refreshes the changes of the parent after an action on a composition child', async () => {
+      const { status, data } = await GET(`/odata/v4/admin/$metadata`, { headers: { Accept: 'application/xml' } });
+      expect(status).toBe(200);
+      // `in` is modelled in admin-service.cds, the path to the parent's changes is added via the backlink of the composition
+      expect(sideEffectPaths(data, 'AdminService.activate(AdminService.OrderItemNote)')).toEqual(['in', 'orderItem/changes']);
+      expect(sideEffectPaths(data, 'AdminService.activate(AdminService.Volumes)')).toEqual(['in', 'book/changes']);
+    });
+
+    it('adds no side effect to an action on a composition child whose parent has no changes', async () => {
+      const { data } = await GET(`/odata/v4/admin/$metadata`, { headers: { Accept: 'application/xml' } });
+      expect(data).toMatch(/<Action Name="markSideEffectItem" IsBound="true"/);
+      expect(sideEffectPaths(data, 'AdminService.markSideEffectItem(AdminService.SideEffectItems)')).toEqual([]);
+    });
+  });
+
   describe('does not add duplicate changes facet when @UI.Facets already has one', () => {
     function countChangesFacets(facets) {
       let count = 0;
