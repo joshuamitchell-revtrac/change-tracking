@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/).
 ### Fixed
 - `cds build` no longer crashes with `Cannot read properties of undefined (reading 'projection')` for service projections on entities with parameters
 - A `@changelog` on a to-one backlink association (e.g. `memo : Association to one Memos on memo.order = $self`), which has no foreign key on the entity, is now skipped like one on an association to many, instead of the triggers reading a `$self` column, which made every write to the entity fail on SQLite, Postgres, HANA and H2
+- A `@changelog` on a to-one association whose on-condition only uses the entity's own key (e.g. the backlink `memo : Association to one Memos on memo.order.ID = ID`) is now skipped as well, instead of logging a `memo` change with the entity's own key as value on every create and delete (all databases)
 
 ## Version 2.2.3 - 2026-10-09
 
