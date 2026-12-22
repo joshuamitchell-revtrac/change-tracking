@@ -143,6 +143,25 @@ describe('Expression-based @changelog annotations', () => {
     expect(priceChange.objectID).toEqual('Alice Johnson');
   });
 
+  it('resolves local fields in function arguments and IN lists of expressions with an association path on the entity itself', async () => {
+    const { ChangeView } = (await cds.connect.to('AdminService')).entities;
+    // Both authors have a `title` too: it must not be used for the book's `title`
+    const { data: author } = await POST(`/odata/v4/variant-testing/FuncArgAuthors`, { name: 'Ann', title: 'Dr' });
+    const { data: editor } = await POST(`/odata/v4/variant-testing/FuncArgAuthors`, { name: 'Book', title: 'Prof' });
+    const { data: book } = await POST(`/odata/v4/variant-testing/FuncArgBooks`, { title: 'Book', author_ID: author.ID, editor_ID: editor.ID, reviewer_ID: editor.ID });
+
+    const changes = await SELECT.from(ChangeView).where({ entity: 'sap.change_tracking.FuncArgBooks', entityKey: book.ID });
+    const authorChange = changes.find((c) => c.attribute === 'author');
+    // objectID: (author.name || ' / ' || upper(title)); label: (author.name || ' (' || lower(title) || ')')
+    expect(authorChange).toMatchObject({ modification: 'create', objectID: 'Ann / BOOK', valueChangedTo: author.ID, valueChangedToLabel: 'Ann (book)' });
+    const editorChange = changes.find((c) => c.attribute === 'editor');
+    // label: (editor.name in (title, 'Anonymous') ? 'self-titled' : editor.name)
+    expect(editorChange).toMatchObject({ modification: 'create', objectID: 'Ann / BOOK', valueChangedTo: editor.ID, valueChangedToLabel: 'self-titled' });
+    const reviewerChange = changes.find((c) => c.attribute === 'reviewer');
+    // label: (lower(reviewer.title) || ' ' || reviewer.name)
+    expect(reviewerChange).toMatchObject({ modification: 'create', objectID: 'Ann / BOOK', valueChangedTo: editor.ID, valueChangedToLabel: 'prof Book' });
+  });
+
   describe('reserved keyword element names', () => {
     it("tracks create, update, and delete of elements with reserved SQL keyword name 'order'", async () => {
       const testingSRV = await cds.connect.to('VariantTesting');

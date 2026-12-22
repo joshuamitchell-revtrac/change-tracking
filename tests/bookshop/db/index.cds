@@ -194,6 +194,23 @@ entity EmployeesFuncExpr : Employees {
   manager : Association to EmployeesFuncExpr;
 }
 
+// @changelog expressions that mix an association path with a local field
+// nested in function arguments or an IN list. The association target has a
+// field of the same name, so the local field must not be resolved on the target.
+// `reviewer` only uses association paths, one of them in function arguments.
+entity FuncArgAuthors : cuid {
+  name  : String;
+  title : String;
+}
+
+@changelog: (author.name || ' / ' || upper(title))
+entity FuncArgBooks : cuid {
+  title    : String;
+  author   : Association to FuncArgAuthors @changelog: (author.name || ' (' || lower(title) || ')');
+  editor   : Association to FuncArgAuthors @changelog: (editor.name in (title, 'Anonymous') ? 'self-titled' : editor.name);
+  reviewer : Association to FuncArgAuthors @changelog: (lower(reviewer.title) || ' ' || reviewer.name);
+}
+
 // Three-level composition-of-many chain for the nested deep-write skip test.
 // The leaf's service projection is annotated @changelog: false; a single deep
 // write (root -> mid[] -> leaf[]) must set the leaf skip var so no leaf rows are logged.
