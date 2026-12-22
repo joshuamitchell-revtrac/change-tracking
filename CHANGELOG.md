@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/).
 
 ### Fixed
 - `cds build` no longer crashes with `Cannot read properties of undefined (reading 'projection')` for service projections on entities with parameters
+- Compositions whose target is a projection on a table get their triggers on that table instead of the view, which failed the deployment on SQLite (`cannot create AFTER trigger on view`), HANA and Postgres and never fired on H2, and changes of the composed rows are linked to the composition parent
 
 ## Version 2.2.3 - 2026-10-09
 
