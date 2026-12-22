@@ -453,6 +453,34 @@ describe('change log generation', () => {
     });
   });
 
+  describe('3-level composition hierarchy whose middle backlink covers only part of the composite key (PkTop -> PkMiddle -> PkBottom)', () => {
+    // PkMiddle.top is `Association to PkTop { a }`: bottom changes are linked to their PkMiddle,
+    // whose composition entry has no parent, as no single PkTop can be identified.
+    it('links bottom changes to their middle and stops there', async () => {
+      const { ChangeView } = (await cds.connect.to('AdminService')).entities;
+      const a = cds.utils.uuid().slice(0, 8);
+      const middleID = cds.utils.uuid();
+      const bottomID = cds.utils.uuid();
+      await POST(`/odata/v4/variant-testing/PkTop`, { a, b: '1', title: 'Top 1' });
+      await POST(`/odata/v4/variant-testing/PkTop`, { a, b: '2', title: 'Top 2' });
+      await POST(`/odata/v4/variant-testing/PkMiddle`, { ID: middleID, top_a: a, name: 'Middle', bottoms: [{ ID: bottomID, note: 'Bottom note' }] });
+
+      const noteChange = await SELECT.one.from(ChangeView).where({ entityKey: bottomID, attribute: 'note' });
+      expect(noteChange).toMatchObject({ entity: 'sap.change_tracking.PkBottom', modification: 'create', valueChangedTo: 'Bottom note' });
+      const middleComp = await SELECT.one.from(ChangeView).where({ ID: noteChange.parent_ID });
+      expect(middleComp).toMatchObject({ entity: 'sap.change_tracking.PkMiddle', attribute: 'bottoms', valueDataType: 'cds.Composition', entityKey: middleID, objectID: 'Middle', parent_ID: null });
+
+      await PATCH(`/odata/v4/variant-testing/PkBottom(ID=${bottomID})`, { note: 'Bottom note updated' });
+      const updateChange = await SELECT.one.from(ChangeView).where({ entityKey: bottomID, attribute: 'note', modification: 'update' });
+      expect(updateChange).toMatchObject({ valueChangedFrom: 'Bottom note', valueChangedTo: 'Bottom note updated' });
+      const updateMiddleComp = await SELECT.one.from(ChangeView).where({ ID: updateChange.parent_ID });
+      expect(updateMiddleComp).toMatchObject({ entity: 'sap.change_tracking.PkMiddle', attribute: 'bottoms', entityKey: middleID, parent_ID: null });
+
+      const topEntries = await SELECT.from(ChangeView).where({ entity: 'sap.change_tracking.PkTop', attribute: 'middles', entityKey: { in: [a, `${a.length},${a};1,1`, `${a.length},${a};1,2`] } });
+      expect(topEntries).toEqual([]);
+    });
+  });
+
   it('tracks changes when custom actions modify entities in the composition hierarchy', async () => {
     const adminService = await cds.connect.to('AdminService');
     const { ChangeView } = adminService.entities;

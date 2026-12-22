@@ -73,6 +73,11 @@ service VariantTesting {
   entity PkByName   as projection on my.PkByName;
   entity PkReversed as projection on my.PkReversed;
 
+  // Middle backlink covering only part of PkTop's composite key
+  entity PkTop    as projection on my.PkTop;
+  entity PkMiddle as projection on my.PkMiddle;
+  entity PkBottom as projection on my.PkBottom;
+
   // Full projection exposes both tracked fields, restricted to admin.
   @restrict: [{ grant: '*', to: 'admin' }]
   entity ProjectionScopedFull as projection on my.ProjectionScoped;

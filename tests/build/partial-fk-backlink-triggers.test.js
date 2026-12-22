@@ -39,6 +39,7 @@ describe.each(Object.keys(generators))('%s triggers for backlinks to a composite
     // The backlink matches every Mid of a region: no entry (or ancestor walk) keyed by part of Mid's key
     expect(leafLines('undefined')).toEqual([]);
     expect(leafLines('my.Mid')).toEqual([]);
+    expect(leafLines('my.Root')).toEqual([]);
   });
 
   it('links bottom changes to their middle, but not further up to a Top it cannot identify', () => {
@@ -46,6 +47,17 @@ describe.each(Object.keys(generators))('%s triggers for backlinks to a composite
     expect(bottomLines('my.Middle').length).toBeGreaterThan(0);
     expect(bottomLines('undefined')).toEqual([]);
     expect(bottomLines('my.Top')).toEqual([]);
+  });
+
+  // The H2 helper that writes the parent composition entry takes the ID of the ancestor entry only
+  // when there is one: every call must match the declared parameters, or the Java does not compile
+  it.runIf(db === 'H2')('passes the parent entry helper of Bottom the parameters it declares', () => {
+    const { runtimeCSN, hierarchy, entities } = prepareCSNForTriggers(csn);
+    const bottom = generateTriggersForEntities(runtimeCSN, hierarchy, entities, generators.H2()).find((t) => t.java.entityName === 'my.Bottom');
+    const params = bottom.java.source.match(/ensureCompositionParentEntry\(Connection conn, ([^)]*)\)/)[1].split(',');
+    const calls = [...bottom.java.source.matchAll(/ensureCompositionParentEntry\(conn, ([^)]*)\)/g)].map(([, args]) => args.split(','));
+    expect(calls.length).toBeGreaterThan(0);
+    for (const args of calls) expect(args).toHaveLength(params.length);
   });
 
   it('records changes without a composition entry for a Pair whose backlink binds a non-key element instead of a key', () => {

@@ -332,6 +332,28 @@ entity PkReversed : cuid {
   note        : String @changelog;
 }
 
+// 3-level composition chain whose middle backlink covers only part of the top
+// level's composite key: bottom changes are linked to their PkMiddle, but the
+// chain stops there.
+entity PkTop {
+  key a       : String;
+  key b       : String;
+      title   : String;
+      middles : Composition of many PkMiddle on middles.top = $self;
+}
+
+@changelog: [name]
+entity PkMiddle : cuid {
+  top     : Association to one PkTop { a };
+  name    : String @changelog;
+  bottoms : Composition of many PkBottom on bottoms.middle = $self;
+}
+
+entity PkBottom : cuid {
+  middle : Association to one PkMiddle;
+  note   : String @changelog;
+}
+
 // a full projection and a narrow one that excludes `secret`. Used to check whether
 // /changes on the narrow projection leaks changelog rows for the hidden field.
 entity ProjectionScoped : cuid {
