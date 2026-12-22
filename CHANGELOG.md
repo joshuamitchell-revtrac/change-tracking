@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/).
 
 ### Fixed
 - `cds build` no longer crashes with `Cannot read properties of undefined (reading 'projection')` for service projections on entities with parameters
+- Composition children without a parent (NULL foreign key, e.g. the roots of a recursive composition) and their descendants no longer write composition entries with a NULL `entityKey` for the missing parent or ancestor on SQLite and Postgres, nor for a missing ancestor with the statement-level HANA triggers
 
 ## Version 2.2.3 - 2026-10-09
 
