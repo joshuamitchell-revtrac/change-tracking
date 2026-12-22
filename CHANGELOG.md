@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/).
 
 ### Fixed
 - `cds build` no longer crashes with `Cannot read properties of undefined (reading 'projection')` for service projections on entities with parameters
+- The H2 trigger Java code for a recursive composition (an entity composing itself) compiles with `maxDisplayHierarchyDepth` of 4 or more instead of declaring the same ancestor helper method twice
 
 ## Version 2.2.3 - 2026-10-09
 
