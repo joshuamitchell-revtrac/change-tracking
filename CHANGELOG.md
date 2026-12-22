@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/).
 
 ### Fixed
 - `cds build` no longer crashes with `Cannot read properties of undefined (reading 'projection')` for service projections on entities with parameters
+- ObjectIDs and labels longer than 5000 characters are cut to 4997 characters plus `...` like the values, instead of failing the write with "value too long" on Postgres, HANA and H2 (on SQLite they were stored uncut)
 
 ## Version 2.2.3 - 2026-10-09
 
