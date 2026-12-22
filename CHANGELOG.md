@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/).
 
 ### Fixed
 - `cds build` no longer crashes with `Cannot read properties of undefined (reading 'projection')` for service projections on entities with parameters
+- `@changelog` expressions with fields in function arguments or `IN` lists (e.g. `(author.name || ' / ' || upper(title))`) read local fields from the tracked entity instead of the association target (objectIDs on SQLite, Postgres and HANA, labels on all databases), and association paths in function arguments no longer make the trigger generation fail
 
 ## Version 2.2.3 - 2026-10-09
 
