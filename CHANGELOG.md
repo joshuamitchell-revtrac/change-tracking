@@ -6,9 +6,12 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/).
 
 ## Version 2.2.4 - Upcoming
 
+### Changed
+- Stored `@Core.Computed` elements in an objectID (e.g. `createdBy`) are read from the written row like other elements, also on create and update. An empty one, such as an element with `@cds.on.update: $now` on create, now shows as `<empty>` in an objectID of several parts instead of being left out, and on SQLite a computed Boolean shows as `1` instead of `1.0`
+
 ### Fixed
 - `cds build` no longer crashes with `Cannot read properties of undefined (reading 'projection')` for service projections on entities with parameters
-- Delete entries keep the parts of their objectID that come from association paths and `@Core.Computed` elements (e.g. `createdBy`) on all databases, and from expressions on H2, instead of losing them because the deleted row can no longer be read
+- Delete entries keep the parts of their objectID that come from managed association paths and stored `@Core.Computed` elements (e.g. `createdBy`) on all databases, and from expressions on H2, instead of losing them because the deleted row can no longer be read
 
 ## Version 2.2.3 - 2026-10-09
 
